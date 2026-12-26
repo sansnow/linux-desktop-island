@@ -36,7 +36,7 @@ Item {
         return Qt.formatDate(day, "MMM d");
     }
     function count(v) {
-        return v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? Math.round(v / 1e3) + "K" : String(v || 0);
+        return v >= 1e9 ? (v / 1e9).toFixed(1) + "B" : v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? Math.round(v / 1e3) + "K" : String(v || 0);
     }
     function remaining(l) {
         return l && (!l.reset || l.reset * 1000 > Date.now()) ? Math.round(l.left) + "% left" : "Unavailable";
@@ -80,16 +80,59 @@ Item {
             width: parent.width
             Repeater {
                 model: ["Codex", "Claude Code"]
-                Chip {
+                IconButton {
+                    id: tab
                     required property int index
                     required property string modelData
-                    text: modelData
-                    accent: lens.provider === index
+                    readonly property bool selected: lens.provider === index
+                    readonly property var today: lens.host.lensData[index]?.days?.[13]
+                    glyph: index ? "claude" : "codex"
+                    tint: index ? "#ffa578" : "#85caff"
+                    text: modelData + "  ·  " + (today == null ? "Reading local usage…" :
+                        today.toLocaleString(Qt.locale(), "f", 0) + " tokens today")
+                    Accessible.name: text
+                    Accessible.role: Accessible.PageTab
+                    Accessible.selected: selected
+                    implicitWidth: row.implicitWidth + 20
+                    implicitHeight: 32
                     onClicked: lens.provider = index
+                    background: Rectangle {
+                        radius: 11
+                        color: tab.selected ? Qt.rgba(tab.tint.r, tab.tint.g, tab.tint.b, tab.hovered ? .24 : .16)
+                            : tab.hovered ? "#252528" : "#151517"
+                        border.color: tab.visualFocus ? tab.tint : "transparent"
+                        Behavior on color {
+                            enabled: lens.host.config.motion
+                            ColorAnimation { duration: 300; easing.type: Easing.OutCubic }
+                        }
+                    }
+                    contentItem: Item {
+                        Row {
+                            id: row
+                            anchors.centerIn: parent
+                            spacing: 6
+                            Glyph { name: tab.glyph; tint: tab.tint; size: 17 }
+                            Caption {
+                                height: 17
+                                text: tab.modelData
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                            }
+                            Caption {
+                                height: 17
+                                visible: lens.width >= 450 && tab.today != null
+                                text: lens.count(tab.today)
+                                color: tab.selected ? tab.tint : "#b1b1bb"
+                                font.pixelSize: 11
+                                font.weight: Font.Medium
+                            }
+                        }
+                    }
                 }
             }
             Caption {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 text: lens.status()
                 color: "#c8c8ce"
                 horizontalAlignment: Text.AlignRight
@@ -172,6 +215,13 @@ Item {
             Caption {
                 text: lens.dateAt(plot.active) + "   " + lens.count(lens.days[plot.active]) + " tokens"
                 font.pixelSize: 12
+            }
+            Caption {
+                anchors.right: parent.right
+                visible: !pointer.hovered && plot.width > 300 && lens.days.length > 0
+                text: "Hover for daily usage"
+                font.pixelSize: 11
+                color: "#9999a3"
             }
             Row {
                 y: 22
