@@ -1,19 +1,18 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import Quickshell
-import Quickshell.Io
 
 Item {
     id: sky
     required property var host
     readonly property var cfg: host.config
-    readonly property var places: JSON.parse(cfg.cities || "[]")
-    readonly property var record: host.weatherCache[cfg.city]
+    readonly property var weather: host.weather
+    readonly property var places: weather.places
+    readonly property var record: weather.record
     readonly property var hours: record?.hours || []
     readonly property var now: hours[0]
-    property bool choosing: !cfg.city
+    property bool choosing: !weather.city
     property bool details: false
-    property string error: ""
+    readonly property string error: weather.error
     function temp(c) {
         return Math.round(cfg.fahrenheit ? c * 1.8 + 32 : c) + "°";
     }
@@ -38,45 +37,25 @@ Item {
                 fog: "Fog"
             })[name] || (name.includes("thunder") ? "Thunderstorms" : name.includes("snow") ? "Snow" : name.includes("sleet") ? "Sleet" : "Rain");
     }
-    function refresh(place, force = false) {
-        if (!place || getWeather.running)
+    function choose(place) {
+        if (weather.running)
             return;
-        if (typeof place === "object") {
-            cfg.city = place.name;
+        if (typeof place === "object")
             choosing = false;
-            if (!force && Date.now() - (record?.updated || 0) < 1200000)
-                return;
-        }
-        error = "";
-        getWeather.command = ["/usr/bin/python3", "-B", Quickshell.shellPath("weather.py"), JSON.stringify(place)];
-        getWeather.running = true;
+        weather.refresh(place);
     }
-    Component.onCompleted: refresh(places.find(p => p.name === cfg.city))
+    Component.onCompleted: weather.refresh()
+    Connections {
+        target: sky.weather
+        function onSelected() {
+            sky.choosing = false;
+        }
+    }
     Timer {
         interval: 1200000
-        running: !!sky.cfg.city
+        running: !!sky.weather.city && !sky.choosing
         repeat: true
-        onTriggered: sky.refresh(sky.places.find(p => p.name === sky.cfg.city))
-    }
-    Process {
-        id: getWeather
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const result = JSON.parse(text || "{}");
-                if (!result.hours?.length) {
-                    sky.error = result.error || "Forecast unavailable";
-                    return;
-                }
-                const key = result.place.name;
-                sky.cfg.cities = JSON.stringify([result.place, ...sky.places.filter(p => p.name !== key)].slice(0, 6));
-                sky.cfg.city = key;
-                result.updated = Date.now();
-                sky.host.weatherCache = Object.assign({}, sky.host.weatherCache, {
-                    [key]: result
-                });
-                sky.choosing = false;
-            }
-        }
+        onTriggered: sky.weather.refresh()
     }
     Item {
         visible: sky.choosing
@@ -93,13 +72,13 @@ Item {
                 color: "#222225"
                 radius: 15
             }
-            onAccepted: sky.refresh(text.trim())
+            onAccepted: sky.choose(text.trim())
         }
         Orb {
             anchors.right: parent.right
             glyph: "search"
             text: "Find city"
-            onClicked: sky.refresh(city.text.trim())
+            onClicked: sky.choose(city.text.trim())
         }
         Flow {
             y: 40
@@ -111,7 +90,7 @@ Item {
                     required property var modelData
                     text: modelData.name || modelData
                     implicitHeight: 27
-                    onClicked: sky.refresh(modelData)
+                    onClicked: sky.choose(modelData)
                 }
             }
         }
@@ -121,7 +100,7 @@ Item {
             wrapMode: Text.Wrap
             font.pixelSize: 11
             color: "#aaa"
-            text: getWeather.running ? "Getting forecast…" : sky.error || "Search via Open-Meteo. Forecast by MET Norway."
+            text: sky.weather.running ? "Getting forecast…" : sky.error || "Search via Open-Meteo. Forecast by MET Norway."
         }
     }
     Item {
@@ -130,7 +109,7 @@ Item {
         Caption {
             y: 3
             width: parent.width - 35
-            text: sky.cfg.city + "  ⌄"
+            text: sky.weather.city + "  ⌄"
             font.weight: Font.Medium
             HandCursor {}
             TapHandler {
@@ -141,7 +120,7 @@ Item {
             anchors.right: parent.right
             glyph: "reset"
             text: "Refresh forecast"
-            onClicked: sky.refresh(sky.record?.place || sky.places.find(p => p.name === sky.cfg.city), true)
+            onClicked: sky.weather.refresh(undefined, true)
         }
         Caption {
             y: 31

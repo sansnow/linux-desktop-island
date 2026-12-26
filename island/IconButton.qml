@@ -20,6 +20,7 @@ AbstractButton {
     }
     HandCursor {}
     background: Rectangle {
+        Behavior on color { enabled: QsWindow.window?.animationsEnabled ?? true; ColorAnimation { duration: 300; easing.type: Easing.OutCubic } }
         radius: 10
         color: btn.down ? "#404040" : btn.hovered || btn.visualFocus ? "#282828" : "transparent"
     }

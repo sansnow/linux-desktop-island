@@ -122,59 +122,75 @@ Item {
                 onClicked: res.host.showMetric([0, 2, 6, 5, 4][res.tab])
             }
         }
-        ListView {
+        // The sampler reports up to eight ranks. Keep the viewport and its
+        // delegates alive across snapshots, even during kinetic scrolling.
+        Flickable {
+            id: processes
+            objectName: "processRanks"
             x: 10
             y: 33
             width: parent.width - 20
             height: 89
             clip: true
-            spacing: 3
-            model: res.apps
-            delegate: Rectangle {
-                required property var modelData
-                required property int index
-                width: ListView.view.width
-                height: 27
-                radius: 9
-                color: "#202022"
-                Rectangle {
-                    height: 27
-                    width: parent.width * Math.min(1, parent.modelData[1] / Math.max(1, res.apps[0]?.[1] || 1))
-                    radius: 9
-                    color: Qt.rgba(res.tint.r, res.tint.g, res.tint.b, .10)
-                }
-                RowLayout {
-                    x: 8
-                    height: parent.height
-                    width: parent.width - 16
+            boundsBehavior: Flickable.StopAtBounds
+            contentHeight: Math.max(height, res.apps.length * 30 - 3)
+            onContentHeightChanged: {
+                if (contentY > contentHeight - height)
+                    contentY = contentHeight - height;
+            }
+            ScrollBar.vertical: ScrollBar { width: 3 }
+            Column {
+                spacing: 3
+                Repeater {
+                    model: res.apps.length
                     Rectangle {
-                        width: 16
-                        height: 16
-                        radius: 5
-                        color: Qt.hsla((modelData[0].charCodeAt(0) % 53) / 53, .45, .36, 1)
-                        Caption {
-                            anchors.centerIn: parent
-                            text: modelData[0].slice(0, 1).toUpperCase()
-                            font.pixelSize: 10
+                        readonly property var modelData: res.apps[index] || [" ", 0, 0]
+                        required property int index
+                        width: processes.width
+                        height: 27
+                        radius: 9
+                        color: "#202022"
+                        Rectangle {
+                            height: 27
+                            Behavior on width { enabled: res.host.config.motion; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                            width: parent.width * Math.min(1, parent.modelData[1] / Math.max(1, res.apps[0]?.[1] || 1))
+                            radius: 9
+                            color: Qt.rgba(res.tint.r, res.tint.g, res.tint.b, .10)
+                        }
+                        RowLayout {
+                            x: 8
+                            height: parent.height
+                            width: parent.width - 16
+                            Rectangle {
+                                width: 16
+                                height: 16
+                                radius: 5
+                                color: Qt.hsla((modelData[0].charCodeAt(0) % 53) / 53, .45, .36, 1)
+                                Caption {
+                                    anchors.centerIn: parent
+                                    text: modelData[0].slice(0, 1).toUpperCase()
+                                    font.pixelSize: 10
+                                }
+                            }
+                            Caption {
+                                text: modelData[0]
+                                Layout.fillWidth: true
+                                font.pixelSize: 11
+                            }
+                            Caption {
+                                text: res.value(modelData)
+                                font.pixelSize: 11
+                                color: res.tint
+                            }
                         }
                     }
-                    Caption {
-                        text: modelData[0]
-                        Layout.fillWidth: true
-                        font.pixelSize: 11
-                    }
-                    Caption {
-                        text: res.value(modelData)
-                        font.pixelSize: 11
-                        color: res.tint
-                    }
                 }
             }
-            Small {
-                visible: !parent.count
-                anchors.centerIn: parent
-                text: res.s.detail === res.host.resourceKey ? "Waiting for activity…" : "Measuring…"
-            }
+        }
+        Small {
+            visible: !res.apps.length
+            anchors.centerIn: processes
+            text: res.s.detail === res.host.resourceKey ? "Waiting for activity…" : "Measuring…"
         }
     }
     component Stats: Row {

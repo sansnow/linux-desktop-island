@@ -6,18 +6,28 @@ import Quickshell
 Rectangle {
     id: picker
     required property var host
+    required property bool opened
     property bool queueButton: true
+    enabled: opened
+    visible: opened || opacity > 0
+    opacity: opened ? 1 : 0
+    scale: 0.94 + 0.06 * opacity
+    transformOrigin: Item.Top
+    Behavior on opacity {
+        enabled: picker.host.config.motion
+        NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
+    }
     signal dismiss
     color: "#17171a"
     radius: 18
     border.color: "#363639"
     z: 5
-    focus: visible
+    focus: opened
     Keys.onEscapePressed: event => {
         event.accepted = true;
         dismiss();
     }
-    onVisibleChanged: if (visible) {
+    onOpenedChanged: if (opened) {
         forceActiveFocus();
         if (host.playerId)
             list.positionViewAtIndex(list.currentIndex, ListView.Contain);
@@ -77,6 +87,10 @@ Rectangle {
             }
             background: Rectangle {
                 radius: 10
+                Behavior on color {
+                    enabled: picker.host.config.motion
+                    ColorAnimation { duration: 300; easing.type: Easing.OutCubic }
+                }
                 color: source.down ? "#414146" : source.hovered || source.visualFocus ? "#36363c" : source.selected ? "#2a2a30" : "transparent"
             }
             contentItem: RowLayout {
@@ -129,6 +143,10 @@ Rectangle {
         HandCursor {}
         background: Rectangle {
             radius: 10
+            Behavior on color {
+                enabled: picker.host.config.motion
+                ColorAnimation { duration: 300; easing.type: Easing.OutCubic }
+            }
             color: parent.hovered ? "#303036" : "transparent"
         }
         contentItem: RowLayout {

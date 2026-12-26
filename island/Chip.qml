@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import QtQuick.Controls.Basic
 
 Button {
@@ -19,6 +20,7 @@ Button {
         elide: Text.ElideRight
     }
     background: Rectangle {
+        Behavior on color { enabled: QsWindow.window?.animationsEnabled ?? true; ColorAnimation { duration: 300; easing.type: Easing.OutCubic } }
         radius: 11
         color: button.down ? "#505050" : button.accent ? (button.hovered ? "#eeeeee" : "#ffffff") : button.hovered ? "#303030" : "#191919"
         border.color: button.visualFocus ? "white" : "transparent"

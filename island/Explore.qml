@@ -15,7 +15,7 @@ Item {
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             height: 28; width: query.text || hover.hovered ? 150 : 28
-            Behavior on width { NumberAnimation { duration: 130 } }
+            Behavior on width { NumberAnimation { duration: 300 } }
             radius: 14; color: "#171717"; clip: true
             HoverHandler { id: hover }
             Glyph { x: 7; y: 7; name: "search"; size: 14 }
@@ -51,7 +51,7 @@ Item {
         WheelHandler { onWheel:e=>grid.first=grid.matches.length>15 && e.angleDelta.y<0 ? 1 : 0 }
     GridLayout {
         y: -94*grid.first; width: parent.width-12
-        Behavior on y {NumberAnimation{duration:180;easing.type:Easing.OutCubic}}
+        Behavior on y {NumberAnimation{duration:300;easing.type:Easing.OutCubic}}
         columns: 5; columnSpacing: 8; rowSpacing: 8
         Repeater {
             model: grid.matches

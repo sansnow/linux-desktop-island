@@ -26,7 +26,7 @@ ClippingRectangle {
         opacity: status === Image.Ready ? .58 : 0
         Behavior on opacity {
             NumberAnimation {
-                duration: music.motion ? 200 : 0
+                duration: music.motion ? 300 : 0
             }
         }
     }
@@ -150,10 +150,22 @@ ClippingRectangle {
                 font.pixelSize: controls.hero ? 17 : 14
                 font.weight: Font.DemiBold
             }
-            Caption {
+            LiveLine {
                 width: parent.width
-                text: music.clock.artist || music.player?.trackAlbum || music.player?.identity || "Start a song"
-                color: "#d0d1db"
+                clock: music.clock
+                active: !music.lyrics
+                fallback: music.clock.artist || music.player?.trackAlbum || music.player?.identity || "Start a song"
+                color: active && clock.line ? "white" : "#d0d1db"
+                onCaptionChanged: if (music.motion) reveal.restart()
+                NumberAnimation {
+                    id: reveal
+                    target: parent
+                    property: "opacity"
+                    from: .3
+                    to: 1
+                    duration: 300
+                    easing.type: Easing.OutCubic
+                }
                 font.pixelSize: 12
             }
         }
@@ -223,7 +235,7 @@ ClippingRectangle {
                 scale: down ? .92 : hovered ? 1.055 : 1
                 Behavior on scale {
                     NumberAnimation {
-                        duration: music.motion ? 95 : 0
+                        duration: music.motion ? 300 : 0
                     }
                 }
                 onClicked: music.player.togglePlaying()
@@ -276,7 +288,7 @@ ClippingRectangle {
         objectName: "playerPicker"
         anchors.fill: parent
         host: music.host
-        visible: music.choosing
+        opened: music.choosing
         onDismiss: music.choosing = false
     }
 }

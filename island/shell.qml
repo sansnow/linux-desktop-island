@@ -17,6 +17,14 @@ import org.kde.plasma.private.brightnesscontrolplugin as Plasma
 
 PanelWindow {
     id: win
+    FullscreenGuard { id: fullscreen; output: win.screen }
+    visible: !fullscreen.blocked
+    onVisibleChanged: if (!visible && fullscreen.blocked) {
+        context.close()
+        panelOpen = false
+        collapse()
+        volumeTip.stop()
+    }
     anchors.top: true
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
@@ -100,6 +108,7 @@ PanelWindow {
     }
     onAwakeChanged: { if (!awake) awakeMinutes=0 }
     Timer { interval: Math.max(1, win.awakeMinutes)*60000; running: win.awake && win.awakeMinutes>0; onTriggered: win.awake=false }
+    readonly property bool animationsEnabled: prefs.motion
     readonly property alias config: prefs
     property string page: "deck"
     property string overlay: ""
@@ -111,7 +120,8 @@ PanelWindow {
     readonly property var pair: (layouts[prefs.layoutIndex] || layouts[0]).split(",")
     property bool dialogOpen: false
     property var clippings: []
-    property var weatherCache: ({})
+    readonly property alias weather: forecasts
+    WeatherStore { id: forecasts; cfg: prefs }
     property var lensData: []
     property double lensUpdated: 0
     function deck(view="") {
@@ -155,6 +165,7 @@ PanelWindow {
         detail: win.resourcesOpen ? win.resourceKey : win.inDetail ? win.activeMetric : win.panelOpen && win.panelTab === 4 ? "network" : ""
     }
     function showPanel(tab) {
+        if (fullscreen.blocked) return
         panelTab = tab
         panelOpen = true
         if (!pinned) collapse()
@@ -225,6 +236,7 @@ PanelWindow {
     property bool noteError: false
     property var shelf: []
     function select(key) {
+        if (fullscreen.blocked) return
         if (["resources","shelf","lens","weather","lyrics","edit"].includes(key)) { deck(key); return }
         if (!sizes[key]) return
         if (key !== "explore" && key !== "settings") lastPage = key
@@ -235,10 +247,13 @@ PanelWindow {
         expanded = true
     }
     function explore() { select(page === "explore" && expanded ? lastPage : "explore") }
-    function open() { deck() }
+    function open() {
+        if (fullscreen.blocked) return
+        panelOpen = false
+        expanded = true
+        surface.forceActiveFocus()
+    }
     function collapse() {
-        metricIndex = -1
-        musicExtra = 0
         pinned = false
         expanded = false
         hoverTimer.stop()
@@ -256,7 +271,7 @@ PanelWindow {
     property string readingIcon: "volume"
     property real readingValue: 0
     function showReading(icon, value) {
-        if (startup.running || expanded || !prefs.showReading) return
+        if (fullscreen.blocked || startup.running || expanded || !prefs.showReading) return
         readingIcon = icon
         readingValue = value
         volumeTip.restart()
@@ -284,9 +299,13 @@ PanelWindow {
     Plasma.ScreenBrightnessControl { id: brightness; isSilent: true }
     readonly property alias light: brightness
     Instantiator {
+        id: screens
         model: brightness.displays
         delegate: QtObject {
             required property var model
+            function adjust(delta) {
+                brightness.setBrightness(model.displayName, Math.max(1, Math.min(model.maxBrightness, Math.round((level + delta) * model.maxBrightness))))
+            }
             property real level: model.brightness / Math.max(1,model.maxBrightness)
             onLevelChanged: win.showReading("sun",level)
         }
@@ -373,9 +392,9 @@ PanelWindow {
         function status(): string { return win.expanded ? win.page : "compact" }
         function quit(): void { Qt.quit() }
     }
-    Menu {
+    IslandMenu {
         id: context
-        popupType: Popup.Window
+        motion: prefs.motion
         ActionMenuItem { text: "Activities"; onTriggered: win.deck("edit") }
         ActionMenuItem { text: "Home"; onTriggered: win.deck() }
         ActionMenuItem { text: "Resources"; onTriggered: win.deck("resources") }
@@ -384,7 +403,7 @@ PanelWindow {
         ActionMenuItem { text: "System panel"; onTriggered: win.showPanel(3) }
         ActionMenuItem { text: "Settings…"; onTriggered: win.select("settings") }
         ActionMenuItem { text: "Collapse"; enabled: win.expanded; onTriggered: win.collapse() }
-        MenuSeparator {}
+        MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: "#36363c" } }
         ActionMenuItem { text: "Quit Pico Island"; onTriggered: Qt.quit() }
     }
     Timer { id: hoverTimer; interval: prefs.delay; onTriggered: if (!win.expanded && !context.visible) win.open() }
@@ -424,8 +443,8 @@ PanelWindow {
         }
         focus: true
         Window.onActiveChanged: if (!Window.active && win.expanded) lostFocus.restart()
-        Behavior on width { enabled: prefs.motion; NumberAnimation { duration: win.expanded ? 270 : 205; easing.type: win.expanded ? Easing.OutBack : Easing.OutCubic; easing.overshoot: .85 } }
-        Behavior on height { enabled: prefs.motion; NumberAnimation { duration: win.expanded ? 255 : 195; easing.type: win.expanded ? Easing.OutBack : Easing.OutCubic; easing.overshoot: .72 } }
+        Behavior on width { enabled: prefs.motion; NumberAnimation { duration: 300; easing.type: win.expanded ? Easing.OutBack : Easing.OutCubic; easing.overshoot: .85 } }
+        Behavior on height { enabled: prefs.motion; NumberAnimation { duration: 300; easing.type: win.expanded ? Easing.OutBack : Easing.OutCubic; easing.overshoot: .72 } }
         Keys.onEscapePressed: if (win.page==="deck" && win.overlay) win.overlay=""; else if (win.inDetail) win.metricIndex = -1; else if (win.page === "explore" && win.expanded) win.explore(); else win.collapse()
         Keys.onPressed: event => {
             if (!win.expanded) return
@@ -451,6 +470,10 @@ PanelWindow {
             onClicked: event => { if (!win.expanded || event.y<36) win.toggle() }
             onWheel: event => {
                 if (win.expanded) { event.accepted=false; return }
+                if (screens.count && (event.modifiers & Qt.ShiftModifier)) {
+                    screens.objectAt(0)?.adjust((event.angleDelta.y || event.angleDelta.x || event.pixelDelta.y || event.pixelDelta.x) / 4000)
+                    return
+                }
                 if (event.pixelDelta.y && !prefs.hoverOpen) { if(event.pixelDelta.y>0)win.open(); return }
                 const a = win.sink?.audio
                 if (a) a.volume = Math.max(0,Math.min(1,a.volume+event.angleDelta.y/4000))
@@ -503,8 +526,7 @@ PanelWindow {
                 camera: cameraView, capture: captureView
             })
             onLoaded: fade.restart()
-            onVisibleChanged: if (visible) fade.restart()
-            NumberAnimation { id: fade; target: body; property: "opacity"; from: 0; to: 1; duration: prefs.motion ? 90 : 0 }
+            NumberAnimation { id: fade; target: body; property: "opacity"; from: 0; to: 1; easing.type: Easing.OutCubic; duration: prefs.motion ? 300 : 0 }
         }
     }
     component Quick: IconButton {
@@ -512,7 +534,7 @@ PanelWindow {
         property int side: 0
         property int row: 0
         property real progress: win.expanded && win.page!=="deck" ? 1 : 0
-        Behavior on progress { enabled: prefs.motion; NumberAnimation { duration: win.expanded ? 380 : 160; easing.type: Easing.OutCubic } }
+        Behavior on progress { enabled: prefs.motion; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
         width: progress > 0 ? 44 : 0; height: width
         scale: .4+.6*progress; opacity: progress
         visible: progress > 0; enabled: win.expanded
@@ -554,6 +576,6 @@ PanelWindow {
     Component { id: toolsView; Tools { host: win } }
     Component { id: filesView; Files { host: win } }
     Component { id: clipboardView; ClipboardPage { host: win } }
-    Component { id: cameraView; CameraPage {} }
+    Component { id: cameraView; CameraPage { host: win } }
     Component { id: captureView; Captures { host: win } }
 }

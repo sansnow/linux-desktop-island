@@ -13,9 +13,10 @@ Column {
     readonly property var audio: host.sink?.audio ?? null
     property int displayIndex: 0
 
-    Menu {
+    IslandMenu {
         id: devices
-        popupType: Popup.Window
+        onVisibleChanged: root.host.dialogOpen = visible
+        motion: root.host.config.motion
         Instantiator {
             model: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio)
             delegate: ActionMenuItem {

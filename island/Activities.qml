@@ -86,28 +86,15 @@ ColumnLayout {
     RowLayout {
         Repeater {
             model: 2
-            ComboBox {
+            IslandCombo {
                 id: box
                 required property int index
                 Layout.fillWidth: true
-                HandCursor {}
+                host: editor.host
+                glyphs: ["music", "calendar", "weather", "timer", "capture", "waves"]
                 model: index && editor.host.pair[0] === "music" ? editor.names.concat(["Full-width music"]) : editor.names
                 currentIndex: editor.host.pair[index] ? editor.options.indexOf(editor.host.pair[index]) : 5
                 onActivated: i => editor.setTile(index, editor.options[i])
-                background: Rectangle {
-                    color: "#202023"
-                    radius: 11
-                }
-                indicator: Glyph {
-                    x:box.width-26; y:(box.height-height)/2
-                    name:"down";size:14
-                }
-                contentItem: Caption {
-                    text: box.displayText
-                    leftPadding: 10
-                    font.pixelSize: 13
-                }
-                onDownChanged: editor.host.dialogOpen = down
             }
         }
     }

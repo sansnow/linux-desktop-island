@@ -75,9 +75,9 @@
                     const source=findNamed(home,"playerSource")
                     click(source,10,10)
                     const picker=findNamed(home,"playerPicker")
-                    check(picker.visible,"inline picker")
+                    check(picker.opened,"inline picker")
                     picker.dismiss()
-                    check(!picker.visible,"dismiss inline picker")
+                    check(!picker.opened,"dismiss inline picker")
                     check(win.pair.join(",")==="music,calendar","default pair")
                     click(findNamed(home,"activities"),12,12)
                     check(win.overlay==="edit","layout editor")
@@ -104,11 +104,23 @@
                     check(win.pair[1]==="mirror","mirror")
                     win.deck("lyrics")
                 } else if (tour===5) {
+                    win.collapse()
+                    win.open()
+                    check(win.page==="deck" && win.overlay==="lyrics","resume lyrics")
+                    win.pinned=true
                     win.deck("lens")
                 } else if (tour===6) {
                     win.deck("resources")
                 } else if (tour<=11) {
                     if (win.metrics.sample.detail!==win.resourceKey) return
+                    const ranks = findNamed(home, "processRanks")
+                    const snapshot = telemetry.sample
+                    const apps = Array.from({length: 8}, (_, i) => ["Process "+i, 80-i, 0])
+                    telemetry.sample = Object.assign({}, snapshot, {apps: apps})
+                    ranks.contentY = 98
+                    telemetry.sample = Object.assign({}, snapshot, {apps: apps.slice(1).reverse()})
+                    check(ranks.contentY === 98, "preserve process scroll on "+win.resourceKey)
+                    telemetry.sample = snapshot
                     if(tour===11){prefs.layoutIndex=0;win.select("controls")}
                     else win.resourceIndex++
                 } else if (tour===12) {

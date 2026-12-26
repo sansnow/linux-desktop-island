@@ -1,13 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell.Services.UPower
 
 Item {
     id: bar
     required property var host
     property Item leading: null
     property Item trailing: null
-    readonly property var battery: UPower.displayDevice
     function resourceText() {
         const m = host.metrics, s = m.sample;
         return ["CPU " + m.percent(s.cpu), "RAM " + m.percent(s.ram), m.watts(s.power), "R " + m.rate(s.read), "↓ " + m.rate(s.down)][host.resourceIndex];
@@ -18,12 +16,21 @@ Item {
         anchors.leftMargin: 12
         anchors.rightMargin: 12
         Glyph {
+            visible: bar.host.readingIcon !== "battery"
             name: bar.host.readingIcon
             size: 16
         }
-        Caption {
+        BatteryRing {
+            id: readingGauge
             visible: bar.host.readingIcon === "battery"
-            text: UPower.onBattery ? "On battery" : "Charging"
+            width: 24
+            height: width
+            metrics: bar.host.metrics
+            motion: bar.host.config.motion
+        }
+        Caption {
+            visible: readingGauge.visible
+            text: [readingGauge.label, readingGauge.eta].filter(Boolean).join(" · ")
             font.pixelSize: 12
         }
         Item {
@@ -38,7 +45,7 @@ Item {
                 width: parent.width * Math.min(1, bar.host.readingValue)
                 height: 5
                 radius: 3
-                color: bar.host.readingIcon === "battery" ? "#36d76d" : "white"
+                color: readingGauge.visible ? readingGauge.tint : "white"
             }
         }
         Caption {
@@ -54,13 +61,14 @@ Item {
         width: Math.max(0, bar.width - x - (bar.trailing?.width ?? 0) - 20)
         height: parent.height - 2
         clip: true
-        Caption {
+        LiveLine {
             id: currentLine
             objectName: "compactLyric"
             readonly property bool scroll: implicitWidth > lyricSlot.width && bar.host.config.motion && bar.host.playback.playing && !!bar.host.playback.line
             width: scroll ? implicitWidth : parent.width
             height: parent.height
-            text: bar.host.playback.caption
+            clock: bar.host.playback
+            fallback: clock.caption
             font.pixelSize: Math.min(14, Math.round(bar.height * .39))
             font.weight: Font.DemiBold
             horizontalAlignment: Text.AlignHCenter
@@ -73,7 +81,7 @@ Item {
                 if (scroll && lyricSlot.visible && lyricSlot.width > 0)
                     pan.restart();
             }
-            onTextChanged: {
+            onCaptionChanged: {
                 if (bar.visible && bar.host.config.motion)
                     changeLine.restart();
                 resumeLine();
@@ -107,14 +115,14 @@ Item {
                     property: "opacity"
                     from: .15
                     to: 1
-                    duration: 145
+                    duration: 300
                 }
                 NumberAnimation {
                     target: currentLine
                     property: "y"
                     from: 5
                     to: 0
-                    duration: 175
+                    duration: 300
                     easing.type: Easing.OutCubic
                 }
             }
@@ -171,21 +179,20 @@ Item {
                 radius: 6
                 player: bar.host.player
             }
+            BatteryRing {
+                visible: status.modelData === "battery"
+                width: Math.min(28, bar.host.config.barHeight - 4)
+                height: width
+                metrics: bar.host.metrics
+                motion: bar.host.config.motion
+            }
             Ring {
-                visible: status.modelData === "timer" || status.modelData === "battery"
+                visible: status.modelData === "timer"
                 width: 21
                 height: 21
-                property bool cell: status.modelData === "battery"
-                level: cell ? bar.battery?.percentage || 0 : bar.host.duration ? bar.host.seconds / bar.host.duration : 1
-                tint: cell ? UPower.onBattery ? "white" : "#39d980" : bar.host.paused ? "#888" : bar.host.timerMode === 2 ? "#47cafa" : "#bca1ff"
-                Caption {
-                    visible: parent.cell
-                    anchors.centerIn: parent
-                    font.pixelSize: 8
-                    text: Math.round(parent.level * 100)
-                }
+                level: bar.host.duration ? bar.host.seconds / bar.host.duration : 1
+                tint: bar.host.paused ? "#888" : bar.host.timerMode === 2 ? "#47cafa" : "#bca1ff"
                 Glyph {
-                    visible: !parent.cell
                     anchors.centerIn: parent
                     name: bar.host.paused ? "pause" : "timer"
                     size: 12

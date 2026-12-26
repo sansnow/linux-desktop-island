@@ -255,9 +255,9 @@ Item {
                     onClicked: dial.host.stop()
                 }
             }
-            Menu {
+            IslandMenu {
                 id: presets
-                popupType: Popup.Window
+                motion: dial.host.config.motion
                 onVisibleChanged: dial.host.dialogOpen = visible
                 Instantiator {
                     model: [1, 5, 10, 15, 25, 30, 60]

@@ -62,6 +62,34 @@ Item {
         Item {
             Layout.fillWidth: true
         }
+        QuickLevel {
+            objectName: "quickVolume"
+            readonly property var audio: deck.host.sink?.audio
+            visible: !!audio && deck.width >= 450
+            glyph: audio?.muted ? "muted" : "volume"
+            label: audio?.muted ? "Unmute" : "Mute"
+            accent: audio?.muted ? "#93939c" : "#e4dbff"
+            amount: audio?.volume || 0
+            onActivate: audio.muted = !audio.muted
+            onAdjust: level => {
+                audio.volume = level
+                if (level > 0) audio.muted = false
+            }
+        }
+        Repeater {
+            model: deck.host.light.displays
+            QuickLevel {
+                required property int index
+                required property var model
+                visible: index === 0 && deck.width >= 450
+                glyph: "sun"
+                label: "Brightness"
+                accent: "#ffe1a3"
+                amount: model.brightness / Math.max(1, model.maxBrightness)
+                onActivate: deck.host.select("controls")
+                onAdjust: level => deck.host.light.setBrightness(model.displayName, Math.max(1, Math.round(level * model.maxBrightness)))
+            }
+        }
         AbstractButton {
             Layout.preferredHeight: 26
             Layout.preferredWidth: 78
@@ -112,17 +140,13 @@ Item {
         Orb {
             visible: !!deck.battery?.isPresent
             glyph: ""
-            text: "Battery · " + (UPower.onBattery ? "On battery" : "Plugged in")
+            text: batteryGauge.summary
             width: 30
             height: 30
-            contentItem: Ring {
-                level: deck.battery?.percentage || 0
-                tint: UPower.onBattery ? "white" : "#39dd85"
-                Caption {
-                    anchors.centerIn: parent
-                    font.pixelSize: 11
-                    text: Math.round(parent.level * 100)
-                }
+            contentItem: BatteryRing {
+                id: batteryGauge
+                metrics: deck.host.metrics
+                motion: deck.cfg.motion
             }
             onClicked: deck.host.showMetric(3)
         }
@@ -152,7 +176,7 @@ Item {
             property: "opacity"
             from: .28
             to: 1
-            duration: 135
+            duration: 300
         }
         Repeater {
             model: stage.keys
@@ -243,6 +267,7 @@ Item {
             color: "#171719"
             radius: 18
             CameraPage {
+                host: deck.host
                 anchors.fill: parent
                 anchors.margins: 8
                 small: true

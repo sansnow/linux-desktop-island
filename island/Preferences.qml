@@ -27,7 +27,7 @@ ColumnLayout {
                     color: parent.checked ? "#30b554" : "#404043"
                     Rectangle {
                         x: parent.parent.checked ? 17 : 2; y: 2; width: 18; height: 18; radius: 9; color: "white"
-                        Behavior on x { NumberAnimation { duration: 120 } }
+                        Behavior on x { enabled: prefs.settings.motion; NumberAnimation { duration: 300 } }
                     }
                 }
             }

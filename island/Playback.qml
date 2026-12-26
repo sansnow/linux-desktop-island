@@ -97,8 +97,15 @@ Item {
     Timer {
         running: clock.playing && clock.positionKnown && (clock.detailed || clock.synced)
         repeat: true
-        // Keep the compact view asleep until near the next timed line.
-        interval: clock.detailed ? 140 : Math.max(80, Math.min(1200, Math.ceil(((clock.lines[clock.current + 1]?.time ?? clock.position + 2) - clock.position) * 1000 / (clock.player?.rate || 1))))
+        // Sleep between words in compact mode, even on enhanced LRC tracks.
+        interval: {
+            if (clock.detailed) return 140
+            const word = clock.lines[clock.current]?.words?.find(w => w.time > clock.position)
+            const next = word?.time ?? clock.lines[clock.current + 1]?.time
+            if (next === undefined) return 1200
+            const delay = (next - clock.position) * 1000 / (clock.player?.rate || 1)
+            return Math.max(40, Math.min(1200, Math.ceil(delay)))
+        }
         onTriggered: clock.refresh()
     }
     Timer {

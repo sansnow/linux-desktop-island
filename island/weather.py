@@ -14,12 +14,17 @@ def fetch(base, **params):
         return json.load(response)
 
 
-def forecast(place):
+def resolve(place):
     if isinstance(place, str):
         matches = fetch("https://geocoding-api.open-meteo.com/v1/search", name=place, count=1)
         item = matches["results"][0]
         place = dict(name=item["name"], lat=round(item["latitude"], 3),
                      lon=round(item["longitude"], 3), timezone=item["timezone"])
+    return place
+
+
+def forecast(place):
+    place = resolve(place)
     weather = fetch("https://api.met.no/weatherapi/locationforecast/2.0/compact",
                     lat=place["lat"], lon=place["lon"])
     zone = ZoneInfo(place["timezone"])
@@ -35,6 +40,11 @@ def forecast(place):
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(forecast(json.loads(sys.argv[1]))))
+        query = json.loads(sys.argv[1])
+        place = resolve(query)
+        if isinstance(query, str):
+            # Save the chosen coordinates even if the forecast server is down.
+            print(json.dumps({"selected": place}), flush=True)
+        print(json.dumps(forecast(place)))
     except (KeyError, IndexError, ValueError, OSError, TypeError):
         print('{"error":"Check city or connection"}')

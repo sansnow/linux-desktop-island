@@ -26,7 +26,7 @@ Item {
         topMargin: panel.clock.synced ? height * .39 : 4
         bottomMargin: topMargin
         boundsBehavior: Flickable.StopAtBounds
-        highlightMoveDuration: panel.motion ? 220 : 0
+        highlightMoveDuration: panel.motion ? 300 : 0
         highlightMoveVelocity: -1
         preferredHighlightBegin: height * .38
         preferredHighlightEnd: height * .62
@@ -60,7 +60,7 @@ Item {
             opacity: active || hover.hovered || !panel.clock.synced ? 1 : Math.abs(index - list.currentIndex) <= 1 ? .58 : .32
             Behavior on opacity {
                 NumberAnimation {
-                    duration: panel.motion ? 170 : 0
+                    duration: panel.motion ? 300 : 0
                 }
             }
             HoverHandler {
@@ -75,24 +75,16 @@ Item {
                     panel.follow();
                 }
             }
-            Text {
-                id: label
+            LiveLine {
                 width: parent.width
                 wrapMode: Text.Wrap
                 font.pixelSize: panel.width > 290 ? 18 : 16
                 font.weight: Font.DemiBold
-                textFormat: Text.PlainText
-                color: verse.active && verse.modelData.words?.length ? "#88ffffff" : "white"
-                text: verse.modelData.line || "•••"
-            }
-            Text {
-                visible: verse.active && !!verse.modelData.words?.length
-                width: label.width
-                wrapMode: Text.Wrap
-                font: label.font
-                textFormat: Text.PlainText
                 color: "white"
-                text: visible ? verse.modelData.words.filter(w => w.time <= panel.clock.position).map(w => w.word).join("") : ""
+                active: verse.active
+                clock: panel.clock
+                fallback: verse.modelData.line || "•••"
+                id: label
             }
         }
     }

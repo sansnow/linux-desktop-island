@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 Item {
     id: preview
+    required property var host
     property bool small:false
     property bool started: false
     property bool choosing: false
@@ -40,11 +41,11 @@ Item {
     RowLayout {
         width: parent.width
         visible: devices.active
-        ComboBox {
+        IslandCombo {
             id: choose
+            host: preview.host
             model: devices.item?.inputs.videoInputs ?? []; textRole: "description"; Layout.fillWidth: true
             onCountChanged: if (!count) preview.started = false
-            HandCursor {}
         }
         Chip { text: "Stop"; visible: preview.started; onClicked: preview.started = false }
     }

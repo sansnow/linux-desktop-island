@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 
 IconButton {
     id: orb
@@ -10,8 +11,9 @@ IconButton {
         radius: height / 2
         color: orb.down ? "#525256" : orb.hovered || orb.visualFocus ? Qt.lighter(orb.fill, 1.9) : orb.fill
         Behavior on color {
+            enabled: QsWindow.window?.animationsEnabled ?? true
             ColorAnimation {
-                duration: 100
+                duration: 300
             }
         }
     }

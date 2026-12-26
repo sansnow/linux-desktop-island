@@ -63,7 +63,7 @@ Item {
     scale: 0.95 + 0.05 * opacity
     Behavior on opacity {
         enabled: tip.motion
-        NumberAnimation { duration: tip.showing ? 125 : 80; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
     }
     RectangularShadow {
         anchors.fill: parent

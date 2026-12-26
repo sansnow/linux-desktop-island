@@ -38,7 +38,7 @@ Item {
                 height: 72; padding: 0
                 text: modelData[1]
                 scale: pressed ? .98 : hovered ? 1.025 : 1
-                Behavior on scale { NumberAnimation { duration: 115 } }
+                Behavior on scale { enabled: panel.host.config.motion; NumberAnimation { duration: 300 } }
                 onClicked: panel.host.metricIndex = index
                 background: Rectangle { radius: 18; color: card.hovered || card.visualFocus ? "#202020" : "#111111" }
                 contentItem: Item {
@@ -73,7 +73,7 @@ Item {
                         Rectangle {
                             height: 5; radius: 3; width: parent.width*Math.min(1,card.level/100)
                             color: (card.key==="battery" || card.key==="disk" ? card.level<15 : card.level>85) ? "#ff9f0a" : "#ececec"
-                            Behavior on width { enabled: visible; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                            Behavior on width { enabled: visible && panel.host.config.motion; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
                         }
                     }
                 }

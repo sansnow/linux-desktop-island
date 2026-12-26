@@ -38,6 +38,8 @@ Item {
         watch: "M2 12q10-16 20 0q-10 16-20 0zM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0",
         tools: "M5 3l4 4-2 2-4-4 1 6 4 1 10 10 4-4-10-10-1-4z M15 6l4-4 3 3-4 4M9 15l-6 6",
         bell: "M3 18h18l-2-4V9a7 7 0 0 0-14 0v5z M10 21q2 2 4 0M12 1v1",
+        bolt: "M14 1L4 14h7l-1 9 10-13h-7z",
+        drain: "M4 8l8 8 8-8v5l-8 8-8-8z",
         battery: "M2 6h17v12H2zM22 10v4M5 9v6m3-6v6m3-6v6",
         settings: "M10 2h4l1 3 3 1 3-1 2 4-3 2v3l2 2-2 3-3-1-2 2-1 2h-4l-1-3-3-1-3 1-2-4 3-2v-3L2 8l2-3 3 1 2-1z M16 12a4 4 0 1 0-8 0a4 4 0 1 0 8 0",
         mic: "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-4 0h8",
@@ -70,7 +72,7 @@ Item {
         width: 24; height: 24; scale: root.size/24; transformOrigin: Item.TopLeft
         ShapePath {
             strokeWidth: solid ? 1 : 1.85
-            property bool solid: ["play","pause","next","previous"].includes(root.name)
+            property bool solid: ["play","pause","next","previous","bolt","drain"].includes(root.name)
             strokeColor: root.tint; fillColor: solid ? root.tint : "transparent"
             joinStyle: ShapePath.RoundJoin; capStyle: ShapePath.RoundCap
             PathSvg { path: root.paths[root.name] ?? "" }

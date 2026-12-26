@@ -12,13 +12,14 @@ Item {
     required property var host
     property var player: host.player
     readonly property real position: host.playback.position
-    property string extra: ""
+    property string extra: host.musicExtra ? "Up next" : ""
+    Component.onCompleted: if (extra) queue.running = true
     property bool choosing: false
     PlayerPicker {
         width: Math.min(root.width, 254)
         height: root.height
         anchors.right: parent.right
-        visible: root.choosing
+        opened: root.choosing
         queueButton: false
         host: root.host
         onDismiss: root.choosing = false
