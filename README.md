@@ -31,7 +31,7 @@ KDE shortcuts use Spectacle, Klipper, KRunner, KOrganizer, Discover and Plasma S
 
 Open Explore → System or run `~/.local/bin/pico-island system`. Click any of the seven cards for its history and readings. Hover over a graph to inspect a sample. Scroll down for more rows and app activity. Back or Escape returns to the cards. Open the tray icon or use `~/.local/bin/pico-island panel` for the separate ten-tab dashboard.
 
-For direct shortcuts use `~/.local/bin/pico-island metric cpu`. The other names are gpu, memory, battery, network, disk and power. The sampler runs while a monitoring view is visible and retains up to 120 samples per session, roughly one per second. It only inspects processes and connections for the corresponding details.
+For direct shortcuts use `~/.local/bin/pico-island metric cpu`. The other names are gpu, memory, battery, network, disk and power. The sampler runs while a monitoring view is visible and retains up to 120 samples per session, roughly one per second. It only inspects processes and connections for the corresponding details. Temperatures refresh every three seconds. New GPU clients and TCP owners can take four seconds to be discovered, followed by a sample interval to measure activity.
 
 * CPU activity per process can exceed 100% across cores. Memory ranks resident sizes, which can include shared pages. Pressure uses Linux PSI.
 * GPU uses hardware busy counters where available. Intel RC6 active time estimates time outside deep sleep, which can exceed rendering utilization. GPU app totals use visible DRM engine counters.
@@ -42,7 +42,7 @@ For direct shortcuts use `~/.local/bin/pico-island metric cpu`. The other names 
 
 Layout follows the [interactive demo](https://vorssaint.com/) and upstream Swift sources with Qt easing, original vectors and Linux fonts. The attached notch is the default. Disable Attach to top edge to use the floating capsule. Plasma retains its lock screen, on-screen displays and global shortcut settings. There is no macOS setup wizard. The agent page shows local activity estimates without remote quotas. MPRIS players determine whether lyrics, queue, artwork and seek controls are available. KDE integrations depend on installed applications and permissions.
 
-Run `tests/smoke.sh` inside a Plasma Wayland session with QtTest QML and desktop-file-utils installed. It uses an isolated install and simulated clicks, substitutes disposable clipboard and download data, and leaves camera capture off. Run `python3 -B tests/test_helpers.py` for helper tests.
+Run `tests/smoke.sh` inside a Plasma Wayland session with QtTest QML and desktop-file-utils installed. It uses an isolated install and simulated clicks, substitutes disposable clipboard and download data, and leaves camera capture off. Run `python3 -B -m unittest discover -s tests` for helper and collector tests.
 
 ## License
 
