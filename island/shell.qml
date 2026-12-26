@@ -103,7 +103,7 @@ PanelWindow {
     Telemetry {
         id: telemetry
         active: win.systemVisible || (win.panelOpen && win.panelTab >= 3 && win.panelTab <= 6)
-        detail: win.inDetail ? win.activeMetric : win.panelOpen ? (["","","","", "down","disk","power"][win.panelTab] || "") : ""
+        detail: win.inDetail ? win.activeMetric : win.panelOpen && win.panelTab === 4 ? "network" : ""
     }
     function showPanel(tab) {
         panelTab = tab
