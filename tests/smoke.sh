@@ -14,6 +14,7 @@ mkdir -p "$tmp/Pictures/Screenshots"
 echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII= | base64 -d > "$tmp/Pictures/Screenshots/test.png"
 # Other windows can take focus while the test cycles through tray tabs.
 sed -i 's/else if (wasActive) dismiss.restart()/else if (wasActive) dismiss.stop()/' "$app/Dashboard.qml"
+sed -i 's/property bool onlineLyrics: true/property bool onlineLyrics: false/' "$app/shell.qml"
 cp tests/events.inc "$tmp/events"
 sed -i '2iimport QtTest' "$app/shell.qml"
 sed -i "/id: win$/r $tmp/events" "$app/shell.qml"

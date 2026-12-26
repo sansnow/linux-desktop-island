@@ -24,6 +24,8 @@ Item {
         share: "M12 3v12M7 8l5-5 5 5M6 10H3v11h18V10h-3",
         reset: "M5 6a9 9 0 1 1-2 9M5 1v6h6",
         info: "M22 12a10 10 0 1 1-20 0a10 10 0 0 1 20 0M12 11v6M12 7v.5",
+        check: "M4 12l5 5L20 6",
+        waves: "M3 10v4m5-9v14m5-17v20m5-15v10m4-7v4",
         more: "M4 12h1m6 0h1m6 0h1",
         cpu: "M5 5h14v14H5z M9 9h6v6H9z M8 2v3m4-3v3m4-3v3M8 19v3m4-3v3m4-3v3M2 8h3m-3 4h3m-3 4h3M19 8h3m-3 4h3m-3 4h3",
         gpu: "M3 3h18v14H3z M12 17v4M7 21h10",

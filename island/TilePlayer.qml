@@ -1,306 +1,282 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Quickshell
-import Quickshell.Io
+import Quickshell.Widgets
 
-Item {
+ClippingRectangle {
     id: music
     required property var host
     readonly property var player: host.player
+    readonly property var clock: host.playback
     readonly property bool wide: width > 350
     readonly property bool lyrics: host.overlay === "lyrics"
-    onPlayerChanged: update()
-    property real pos: 0
-    function update() {
-        pos = player?.positionSupported ? Math.max(0, player.position) : 0;
-    }
-    Component.onCompleted: update()
-    Timer {
-        running: !!music.player?.isPlaying
-        repeat: true
-        interval: 300
-        onTriggered: music.update()
-    }
-    Connections {
-        target: music.player
-        function onPositionChanged() {
-            music.update();
+    readonly property bool motion: host.config.motion
+    readonly property real elapsed: seek.pressed ? seek.value : clock.position
+    property bool choosing: false
+    color: "#141419"
+    radius: 19
+
+    Image {
+        anchors.fill: parent
+        source: music.player?.trackArtUrl || ""
+        sourceSize: Qt.size(12, 12)
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        smooth: true
+        opacity: status === Image.Ready ? .58 : 0
+        Behavior on opacity {
+            NumberAnimation {
+                duration: music.motion ? 200 : 0
+            }
         }
-    }
-    property string path: String(player?.metadata?.["xesam:url"] || "")
-    FileView {
-        id: lrc
-        printErrors: false
-        path: music.lyrics && /^file:\/\//.test(music.path) && /\.[a-z0-9]+$/i.test(music.path) ? decodeURIComponent(music.path.slice(7).replace(/\.[a-z0-9]+$/i, ".lrc")) : ""
-    }
-    readonly property var lines: {
-        if (!lyrics)
-            return [];
-        const text = String((lrc.path ? lrc.text() : "") || player?.metadata?.["xesam:asText"] || "");
-        const out = [];
-        for (let line of text.split("\n")) {
-            const match = line.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)/);
-            if (match) {
-                const parts = match[3].split(/<(\d+):(\d+(?:\.\d+)?)>/);
-                const words = [];
-                for (let j = 1; j < parts.length; j += 3)
-                    words.push({
-                        time: Number(parts[j]) * 60 + Number(parts[j + 1]),
-                        word: parts[j + 2]
-                    });
-                out.push({
-                    time: Number(match[1]) * 60 + Number(match[2]),
-                    line: parts[0] + words.map(w => w.word).join(""),
-                    words: words
-                });
-            } else if (line.trim() && !line.startsWith("["))
-                out.push({
-                    time: -1,
-                    line: line
-                });
-        }
-        return out;
-    }
-    readonly property int current: {
-        let index = -1;
-        for (let i = 0; i < lines.length && lines[i].time <= pos; i++)
-            if (lines[i].time >= 0)
-                index = i;
-        return index;
     }
     Rectangle {
         anchors.fill: parent
-        visible: music.wide
-        radius: 20
-        color: "#19161e"
-        border.color: "#343036"
         gradient: Gradient {
-            orientation: Gradient.Horizontal
             GradientStop {
                 position: 0
-                color: "#352127"
+                color: "#44050911"
+            }
+            GradientStop {
+                position: .6
+                color: "#9807090e"
             }
             GradientStop {
                 position: 1
-                color: "#17121e"
+                color: "#ed09090c"
             }
         }
     }
+    Rectangle {
+        anchors.fill: parent
+        radius: music.radius
+        border.color: "#22ffffff"
+        color: "transparent"
+    }
+
     Item {
-        width: music.wide ? 222 : parent.width
-        height: parent.height
-        x: music.wide ? 10 : 0
+        id: controls
+        anchors.left: parent.left
+        anchors.leftMargin: 12
+        anchors.verticalCenter: parent.verticalCenter
+        width: music.wide ? (music.lyrics ? Math.round(music.width * .418) : music.width - height - 52) : music.width - 24
+        height: music.height - 18
+        readonly property bool hero: music.wide && !music.lyrics
         Artwork {
-            x: 2
-            y: 9
-            width: 69
-            height: 69
-            player: music.player
+            id: art
+            visible: !controls.hero
+            width: Math.min(62, Math.floor(controls.width * .28))
+            height: width
             radius: 12
+            player: music.player
+            HandCursor {}
             TapHandler {
                 onTapped: music.host.select("music")
             }
-            HandCursor {}
-        }
-        RowLayout {
-            x: 80
-            y: 6
-            width: parent.width - x
-            spacing: 3
-            Orb {
-                glyph: music.lyrics ? "back" : "music"
-                text: music.lyrics ? "Back" : "Choose player"
-                tint: music.lyrics ? "white" : "#41d970"
-                onClicked: if (music.lyrics)
-                    music.host.overlay = ""
-                else
-                    sources.popup()
-            }
-            Caption {
-                visible: music.lyrics
-                text: "Back"
-                font.pixelSize: 11
-                HandCursor {}
-                TapHandler {
-                    onTapped: music.host.overlay = ""
-                }
-            }
-            Item {
-                Layout.fillWidth: true
-            }
-            Orb {
-                visible: !music.lyrics
-                glyph: "lyrics"
-                text: "Lyrics"
-                fill: "#0b0b0c"
-                onClicked: music.host.overlay = "lyrics"
-            }
-            Orb {
-                glyph: "external"
-                text: "Open player"
-                fill: "#0b0b0c"
-                onClicked: if (music.player?.canRaise)
-                    music.player.raise()
-                else
-                    music.host.select("music")
-            }
         }
         Column {
-            x: 80
-            y: 38
-            width: parent.width - x
+            anchors.left: parent.left
+            anchors.leftMargin: art.visible ? art.width + 10 : 0
+            anchors.right: parent.right
             spacing: 2
+            RowLayout {
+                width: parent.width
+                height: 25
+                spacing: 4
+                AbstractButton {
+                    id: sourceKey
+                    objectName: "playerSource"
+                    Layout.fillWidth: true
+                    implicitHeight: 24
+                    text: music.lyrics ? "Back" : music.player?.identity || "Automatic"
+                    HandCursor {}
+                    onClicked: if (music.lyrics)
+                        music.host.overlay = ""
+                    else
+                        music.choosing = true
+                    background: Rectangle {
+                        radius: 12
+                        color: sourceKey.hovered ? "#58ffffff" : "#55000000"
+                    }
+                    contentItem: RowLayout {
+                        spacing: 4
+                        Glyph {
+                            Layout.leftMargin: 6
+                            size: 12
+                            name: music.lyrics ? "back" : music.clock.playing ? "waves" : "music"
+                            tint: music.lyrics ? "white" : "#86f2bf"
+                        }
+                        Caption {
+                            Layout.fillWidth: true
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                            text: sourceKey.text
+                        }
+                        Glyph {
+                            Layout.rightMargin: 6
+                            visible: !music.lyrics
+                            name: "down"
+                            size: 10
+                            tint: "#dedee4"
+                        }
+                    }
+                }
+                Orb {
+                    objectName: "showLyrics"
+                    visible: !music.lyrics
+                    implicitWidth: 25
+                    implicitHeight: 25
+                    glyph: "lyrics"
+                    text: "Lyrics"
+                    fill: "#65000000"
+                    onClicked: music.host.overlay = "lyrics"
+                }
+                Orb {
+                    implicitWidth: 25
+                    implicitHeight: 25
+                    size: 13
+                    glyph: "external"
+                    text: music.player?.canRaise ? "Open player" : "Full player"
+                    fill: "#65000000"
+                    onClicked: if (music.player?.canRaise)
+                        music.player.raise()
+                    else
+                        music.host.select("music")
+                }
+            }
             Caption {
                 width: parent.width
-                text: music.player?.trackTitle || "Nothing Playing"
-                font.pixelSize: 14
+                text: music.clock.title || "Nothing playing"
+                font.pixelSize: controls.hero ? 17 : 14
                 font.weight: Font.DemiBold
             }
             Caption {
                 width: parent.width
-                text: music.player?.trackArtist || music.player?.identity || "Start a song"
-                color: "#a8a8ad"
+                text: music.clock.artist || music.player?.trackAlbum || music.player?.identity || "Start a song"
+                color: "#d0d1db"
                 font.pixelSize: 12
             }
         }
         RowLayout {
-            y: 87
-            width: parent.width - 16
-            x: 8
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: seek.verticalCenter
+            anchors.bottomMargin: 6
             Caption {
-                text: music.host.formatTime(music.pos)
-                font.pixelSize: 11
-                color: "#ccc"
+                text: music.host.formatTime(music.elapsed)
+                font.pixelSize: 10
+                color: "#e0e1e7"
             }
-            Item {
+            Caption {
                 Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: 10
+                color: "#c3c3cf"
+                text: music.lyrics && music.clock.lines.length ? (music.clock.synced ? "Synced" : "Lyrics") + (music.clock.result.source === "LRCLIB" ? " · LRCLIB" : "") : ""
             }
             Caption {
-                text: "−" + music.host.formatTime(Math.max(0, (music.player?.length || 0) - music.pos))
-                font.pixelSize: 11
-                color: "#ccc"
+                text: music.clock.duration ? "−" + music.host.formatTime(Math.max(0, music.clock.duration - music.elapsed)) : "—"
+                font.pixelSize: 10
+                color: "#e0e1e7"
             }
         }
         Level {
-            x: 8
-            y: 96
-            width: parent.width - 16
-            height: 22
-            thickness: 4
-            to: Math.max(1, music.player?.length || 0)
-            value: music.pos
-            enabled: !!music.player?.canSeek
+            id: seek
+            width: parent.width
+            height: 20
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 38
+            thickness: pressed || hovered ? 6 : 4
+            enabled: music.clock.seekable
+            to: Math.max(1, music.clock.duration)
+            value: music.clock.position
             wheelEnabled: false
-            onMoved: music.player.position = value
+            onMoved: if (!pressed)
+                music.clock.seek(value)
+            onPressedChanged: if (!pressed && enabled)
+                music.clock.seek(value)
         }
         Row {
-            y: 120
+            anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 10
+            spacing: 12
             Orb {
-                width: 32
-                height: 32
+                width: 31
+                height: 31
+                size: 15
                 anchors.verticalCenter: parent.verticalCenter
                 glyph: "previous"
                 text: "Previous"
+                fill: "#22ffffff"
                 enabled: !!music.player?.canGoPrevious
                 onClicked: music.player.previous()
             }
             Orb {
-                width: 39
-                height: 39
-                glyph: music.player?.isPlaying ? "pause" : "play"
-                text: music.player?.isPlaying ? "Pause" : "Play"
+                width: 37
+                height: 37
+                size: 17
+                glyph: music.clock.playing ? "pause" : "play"
+                text: music.clock.playing ? "Pause" : "Play"
+                fill: "white"
+                tint: "#121216"
                 enabled: !!music.player?.canTogglePlaying
+                scale: down ? .92 : hovered ? 1.055 : 1
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: music.motion ? 95 : 0
+                    }
+                }
                 onClicked: music.player.togglePlaying()
             }
             Orb {
-                width: 32
-                height: 32
+                width: 31
+                height: 31
+                size: 15
                 anchors.verticalCenter: parent.verticalCenter
                 glyph: "next"
                 text: "Next"
+                fill: "#22ffffff"
                 enabled: !!music.player?.canGoNext
                 onClicked: music.player.next()
             }
         }
     }
-    Menu {
-        id: sources
-        popupType: Popup.Window
-        onVisibleChanged: music.host.dialogOpen = visible
-        ActionMenuItem {
-            text: "Automatic"
-            onTriggered: music.host.playerId = ""
-        }
-        Instantiator {
-            model: music.host.players
-            delegate: ActionMenuItem {
-                required property var modelData
-                text: modelData.identity
-                onTriggered: music.host.playerId = modelData.dbusName
+    Loader {
+        active: music.lyrics
+        anchors.left: controls.right
+        anchors.leftMargin: 19
+        anchors.right: parent.right
+        anchors.rightMargin: 7
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.topMargin: 7
+        anchors.bottomMargin: 7
+        sourceComponent: Component {
+            LyricView {
+                clock: music.clock
+                motion: music.motion
             }
-            onObjectAdded: (index, item) => sources.insertItem(index + 1, item)
-            onObjectRemoved: (index, item) => sources.removeItem(item)
-        }
-        ActionMenuItem {
-            text: "Full player and queue"
-            onTriggered: music.host.select("music")
-        }
-    }
-    ListView {
-        x: 252
-        y: 8
-        width: Math.max(0, parent.width - x - 10)
-        height: parent.height - 16
-        clip: true
-        visible: music.lyrics
-        model: music.lines
-        spacing: 10
-        currentIndex: music.current
-        onCurrentIndexChanged: if (currentIndex >= 0)
-            positionViewAtIndex(currentIndex, ListView.Center)
-        delegate: Caption {
-            required property var modelData
-            width: ListView.view.width
-            text: modelData.line
-            wrapMode: Text.Wrap
-            font.pixelSize: 18
-            font.bold: true
-            color: (ListView.isCurrentItem && !modelData.words?.length) || modelData.time < 0 ? "white" : "#928796"
-            Caption {
-                anchors.fill: parent
-                visible: parent.ListView.isCurrentItem && !!parent.modelData.words?.length
-                font: parent.font
-                wrapMode: Text.Wrap
-                color: "white"
-                text: visible ? parent.modelData.words.filter(w => w.time <= music.pos).map(w => w.word).join("") : ""
-            }
-            HandCursor {
-                enabled: parent.modelData.time >= 0
-            }
-            TapHandler {
-                onTapped: if (modelData.time >= 0 && music.player?.canSeek)
-                    music.player.position = modelData.time
-            }
-        }
-        Caption {
-            visible: !parent.count
-            anchors.centerIn: parent
-            width: parent.width - 16
-            wrapMode: Text.Wrap
-            text: "No lyrics available. For local songs, place a matching .lrc file beside the track."
-            color: "#bbb"
         }
     }
     Artwork {
-        visible: music.wide && !music.lyrics
+        visible: controls.hero
         anchors.right: parent.right
-        anchors.rightMargin: 12
+        anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
-        width: 144
-        height: 144
+        height: parent.height - 20
+        width: height
+        radius: 14
         player: music.player
+        HandCursor {}
+        TapHandler {
+            onTapped: music.host.select("music")
+        }
+    }
+    PlayerPicker {
+        objectName: "playerPicker"
+        anchors.fill: parent
+        host: music.host
+        visible: music.choosing
+        onDismiss: music.choosing = false
     }
 }

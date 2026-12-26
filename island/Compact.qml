@@ -5,6 +5,8 @@ import Quickshell.Services.UPower
 Item {
     id: bar
     required property var host
+    property Item leading: null
+    property Item trailing: null
     readonly property var battery: UPower.displayDevice
     function resourceText() {
         const m = host.metrics, s = m.sample;
@@ -44,7 +46,116 @@ Item {
             font.pixelSize: 12
         }
     }
+    Item {
+        id: lyricSlot
+        visible: bar.host.compactMusic && !bar.host.reading
+        anchors.verticalCenter: parent.verticalCenter
+        x: (bar.leading?.width ?? 21) + 20
+        width: Math.max(0, bar.width - x - (bar.trailing?.width ?? 0) - 20)
+        height: parent.height - 2
+        clip: true
+        Caption {
+            id: currentLine
+            objectName: "compactLyric"
+            readonly property bool scroll: implicitWidth > lyricSlot.width && bar.host.config.motion && bar.host.playback.playing && !!bar.host.playback.line
+            width: scroll ? implicitWidth : parent.width
+            height: parent.height
+            text: bar.host.playback.caption
+            font.pixelSize: Math.min(14, Math.round(bar.height * .39))
+            font.weight: Font.DemiBold
+            horizontalAlignment: Text.AlignHCenter
+            color: bar.host.playback.line ? "#ffffff" : "#e5e5e9"
+            fontSizeMode: scroll ? Text.FixedSize : Text.HorizontalFit
+            minimumPixelSize: 11
+            function resumeLine() {
+                pan.stop();
+                x = 0;
+                if (scroll && lyricSlot.visible && lyricSlot.width > 0)
+                    pan.restart();
+            }
+            onTextChanged: {
+                if (bar.visible && bar.host.config.motion)
+                    changeLine.restart();
+                resumeLine();
+            }
+            onScrollChanged: resumeLine()
+            onVisibleChanged: resumeLine()
+            onImplicitWidthChanged: resumeLine()
+            Connections {
+                target: lyricSlot
+                function onWidthChanged() {
+                    currentLine.resumeLine();
+                }
+            }
+            SequentialAnimation {
+                id: pan
+                PauseAnimation {
+                    duration: 520
+                }
+                NumberAnimation {
+                    target: currentLine
+                    property: "x"
+                    to: Math.min(0, lyricSlot.width - currentLine.implicitWidth)
+                    duration: Math.max(750, Math.min(4750, (currentLine.implicitWidth - lyricSlot.width) * 18))
+                    easing.type: Easing.InOutSine
+                }
+            }
+            ParallelAnimation {
+                id: changeLine
+                NumberAnimation {
+                    target: currentLine
+                    property: "opacity"
+                    from: .15
+                    to: 1
+                    duration: 145
+                }
+                NumberAnimation {
+                    target: currentLine
+                    property: "y"
+                    from: 5
+                    to: 0
+                    duration: 175
+                    easing.type: Easing.OutCubic
+                }
+            }
+        }
+        Repeater {
+            model: currentLine.scroll ? 2 : 0
+            Rectangle {
+                id: edgeFade
+                required property int index
+                width: 11
+                height: lyricSlot.height
+                x: index ? lyricSlot.width - width : 0
+                visible: index ? currentLine.x + currentLine.width > lyricSlot.width + 1 : currentLine.x < -1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop {
+                        position: 0
+                        color: edgeFade.index ? "transparent" : "black"
+                    }
+                    GradientStop {
+                        position: 1
+                        color: edgeFade.index ? "black" : "transparent"
+                    }
+                }
+            }
+        }
+    }
     Repeater {
+        id: ends
+        onItemAdded: (i, item) => {
+            if (i === 0)
+                bar.leading = item;
+            else
+                bar.trailing = item;
+        }
+        onItemRemoved: (i, item) => {
+            if (i === 0)
+                bar.leading = null;
+            else
+                bar.trailing = null;
+        }
         model: bar.host.reading ? [] : bar.host.compactItems.slice(0, 2)
         delegate: Row {
             id: status
@@ -55,8 +166,9 @@ Item {
             spacing: 7
             Artwork {
                 visible: status.modelData === "music"
-                width: 21
-                height: 21
+                width: Math.min(26, bar.height - 10)
+                height: width
+                radius: 6
                 player: bar.host.player
             }
             Ring {

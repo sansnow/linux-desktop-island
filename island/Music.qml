@@ -11,89 +11,160 @@ Item {
     id: root
     required property var host
     property var player: host.player
-    property real position: 0
-    function refresh() { position = player?.positionSupported ? Math.max(0,player.position) : 0 }
-    onPlayerChanged: refresh()
-    Timer { running: !!root.player?.isPlaying; repeat: true; interval: 500; onTriggered: root.refresh() }
-    Connections { target: root.player; function onPositionChanged() { root.refresh() } }
+    readonly property real position: host.playback.position
     property string extra: ""
-    Menu {
-        id: sources
-        popupType: Popup.Window
-        ActionMenuItem { text: "Automatic"; checked: !root.host.playerId; onTriggered: root.host.playerId = "" }
-        Instantiator {
-            model: root.host.players
-            delegate: ActionMenuItem {
-                required property var modelData
-                text: modelData?.identity || ""
-                checked: modelData?.dbusName === root.host.playerId
-                onTriggered: root.host.playerId = modelData.dbusName
-            }
-            onObjectAdded: (index,object) => sources.insertItem(index+1,object)
-            onObjectRemoved: (index,object) => sources.removeItem(object)
-        }
+    property bool choosing: false
+    PlayerPicker {
+        width: Math.min(root.width, 254)
+        height: root.height
+        anchors.right: parent.right
+        visible: root.choosing
+        queueButton: false
+        host: root.host
+        onDismiss: root.choosing = false
     }
     Artwork {
-        width:148;height:148;player:root.player
-        TapHandler { onTapped: if(root.player?.canRaise) root.player.raise() }
-        HandCursor { enabled:!!root.player?.canRaise }
+        width: 148
+        height: 148
+        player: root.player
+        TapHandler {
+            onTapped: if (root.player?.canRaise)
+                root.player.raise()
+        }
+        HandCursor {
+            enabled: !!root.player?.canRaise
+        }
     }
     Item {
-        x:168;y:4;width:parent.width-168;height:144
+        x: 168
+        y: 4
+        width: parent.width - 168
+        height: 144
         RowLayout {
-            width:parent.width
+            width: parent.width
             ColumnLayout {
-                Layout.fillWidth:true;spacing:2
-                Caption {Layout.fillWidth:true;font.pixelSize:20;font.weight:Font.DemiBold;text:root.player?.trackTitle || "Nothing Playing"}
-                Caption {Layout.fillWidth:true;color:"#aaa";font.pixelSize:13;text:root.player?.trackArtist || root.player?.trackAlbum || "Start playback in an MPRIS player"}
+                Layout.fillWidth: true
+                spacing: 2
+                Caption {
+                    Layout.fillWidth: true
+                    font.pixelSize: 20
+                    font.weight: Font.DemiBold
+                    text: root.player?.trackTitle || "Nothing Playing"
+                }
+                Caption {
+                    Layout.fillWidth: true
+                    color: "#aaa"
+                    font.pixelSize: 13
+                    text: root.player?.trackArtist || root.player?.trackAlbum || "Start playback in an MPRIS player"
+                }
             }
             AbstractButton {
-                visible:!!root.player;implicitWidth:80;implicitHeight:28;HandCursor{}
-                contentItem: Caption {text:(root.player?.identity || "")+" ⌄";font.pixelSize:10;color:"#aaa";horizontalAlignment:Text.AlignRight}
-                onClicked:sources.popup()
+                visible: !!root.player
+                implicitWidth: 80
+                implicitHeight: 28
+                HandCursor {}
+                contentItem: Caption {
+                    text: (root.player?.identity || "") + " ⌄"
+                    font.pixelSize: 10
+                    color: "#aaa"
+                    horizontalAlignment: Text.AlignRight
+                }
+                onClicked: root.choosing = !root.choosing
             }
         }
         Level {
-            id:progress;y:48;width:parent.width;thickness:8
-            to:Math.max(1,root.player?.length || 0);value:root.position
-            enabled:!!root.player?.canSeek && !!root.player?.lengthSupported
-            wheelEnabled:false;onMoved:root.player.position=value
+            id: progress
+            y: 48
+            width: parent.width
+            thickness: 8
+            to: Math.max(1, root.player?.length || 0)
+            value: root.position
+            enabled: !!root.player?.canSeek && !!root.player?.lengthSupported
+            wheelEnabled: false
+            onMoved: root.host.playback.seek(value)
         }
-        Caption { y:70;text:root.host.formatTime(progress.value);font.pixelSize:10;color:"#aaa" }
-        Caption { y:70;anchors.right:parent.right;text:"−"+root.host.formatTime(Math.max(0,(root.player?.length||0)-progress.value));font.pixelSize:10;color:"#aaa" }
-        Transport {y:94;anchors.horizontalCenter:parent.horizontalCenter;player:root.player}
+        Caption {
+            y: 70
+            text: root.host.formatTime(progress.value)
+            font.pixelSize: 10
+            color: "#aaa"
+        }
+        Caption {
+            y: 70
+            anchors.right: parent.right
+            text: "−" + root.host.formatTime(Math.max(0, (root.player?.length || 0) - progress.value))
+            font.pixelSize: 10
+            color: "#aaa"
+        }
+        Transport {
+            y: 94
+            anchors.horizontalCenter: parent.horizontalCenter
+            player: root.player
+        }
     }
     RowLayout {
-        y:158;width:parent.width;height:32
-        IconButton {glyph:root.host.sink?.audio?.muted?"muted":"volume";text:"Mute";enabled:!!root.host.sink?.audio;onClicked:root.host.sink.audio.muted=!root.host.sink.audio.muted}
-        Level {Layout.preferredWidth:92;value:root.host.sink?.audio?.volume||0;enabled:!!root.host.sink?.audio;onMoved:root.host.sink.audio.volume=value}
-        IconButton {glyph:"down";text:"Volume mixer";onClicked:root.host.select("mixer")}
-        Item {Layout.fillWidth:true}
+        y: 158
+        width: parent.width
+        height: 32
+        IconButton {
+            glyph: root.host.sink?.audio?.muted ? "muted" : "volume"
+            text: "Mute"
+            enabled: !!root.host.sink?.audio
+            onClicked: root.host.sink.audio.muted = !root.host.sink.audio.muted
+        }
+        Level {
+            Layout.preferredWidth: 92
+            value: root.host.sink?.audio?.volume || 0
+            enabled: !!root.host.sink?.audio
+            onMoved: root.host.sink.audio.volume = value
+        }
+        IconButton {
+            glyph: "down"
+            text: "Volume mixer"
+            onClicked: root.host.select("mixer")
+        }
+        Item {
+            Layout.fillWidth: true
+        }
         Repeater {
-            model:["Lyrics","Up next"]
+            model: ["Lyrics", "Up next"]
             Chip {
                 required property string modelData
-                text:modelData;accent:root.extra===modelData;implicitHeight:28
-                onClicked:{
-                    root.extra=root.extra===modelData?"":modelData
-                    root.host.musicExtra=root.extra?154:0
-                    if(root.extra==="Up next") queue.running=true
+                text: modelData
+                accent: root.extra === modelData
+                implicitHeight: 28
+                onClicked: {
+                    if (modelData === "Lyrics") {
+                        root.host.deck("lyrics");
+                        return;
+                    }
+                    root.extra = root.extra === modelData ? "" : modelData;
+                    root.host.musicExtra = root.extra ? 154 : 0;
+                    if (root.extra === "Up next")
+                        queue.running = true;
                 }
             }
         }
     }
-    property var tracks:[]
+    property var tracks: []
     Process {
-        id:queue
-        command:["/usr/bin/python3",Quickshell.shellPath("queue.py"),root.player?.dbusName || ""]
-        stdout:StdioCollector {onStreamFinished:root.tracks=JSON.parse(text||"[]")}
+        id: queue
+        command: ["/usr/bin/python3", Quickshell.shellPath("queue.py"), root.player?.dbusName || ""]
+        stdout: StdioCollector {
+            onStreamFinished: root.tracks = JSON.parse(text || "[]")
+        }
     }
     ScrollView {
-        y:196;visible:!!root.extra;width:parent.width;height:144;clip:true
+        y: 196
+        visible: !!root.extra
+        width: parent.width
+        height: 144
+        clip: true
         Caption {
-            width:root.width;wrapMode:Text.Wrap;color:"#ddd"
-            text:root.extra==="Lyrics" ? (root.player?.metadata?.["xesam:asText"] || "This player has not shared lyrics.") :
-                root.tracks.join("\n") || "No upcoming tracks shared by this player."
+            width: root.width
+            wrapMode: Text.Wrap
+            color: "#ddd"
+            text: root.tracks.join("\n") || "No upcoming tracks shared by this player."
         }
     }
 }

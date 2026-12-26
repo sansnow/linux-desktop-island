@@ -53,6 +53,7 @@ PanelWindow {
         id: prefs
         location: Qt.resolvedUrl("file://" + Quickshell.statePath("island.ini"))
         property bool hoverOpen: true
+        property bool onlineLyrics: true
         property int delay: 180
         property int barHeight: 34
         property string layouts: "music,calendar;music,weather;music,timer;timer,mirror"
@@ -126,7 +127,19 @@ PanelWindow {
     property string lastPage: "controls"
     property var players: Mpris.players.values.filter(p => p.isPlaying || (p.trackTitle && p.canPlay))
     property string playerId: ""
-    property var player: players.find(p => p.dbusName === playerId) ?? players.find(p => p.isPlaying) ?? players[0] ?? null
+    property string recentPlayer: ""
+    property var player: players.find(p => p.dbusName === playerId) ?? players.find(p => p.isPlaying) ??
+        players.find(p=>p.dbusName===recentPlayer) ?? players.find(p=>/spotify/i.test(p.dbusName)) ?? players[0] ?? null
+    onPlayingChanged: if (playing) recentPlayer=player.dbusName
+    onPlayerChanged: if (player?.isPlaying) recentPlayer=player.dbusName
+    readonly property alias playback: musicClock
+    Playback {
+        id: musicClock
+        player: win.player
+        online: prefs.onlineLyrics
+        detailed: win.expanded && (win.page==="music" || (win.page==="deck" && (!win.overlay && win.pair.includes("music") || ["music","lyrics","weather","timer","mirror","calendar"].includes(win.overlay))))
+        showLyrics: win.expanded && win.page==="deck" && win.overlay==="lyrics"
+    }
     property var sink: Pipewire.defaultAudioSink
     property var mic: Pipewire.defaultAudioSource
     property int metricIndex: -1
@@ -191,7 +204,7 @@ PanelWindow {
         deck: [564,overlay==="edit" ? 406 : overlay==="shelf" && !shelf.length && !clippings.length ? 194 : 232],
         controls: [532,244], music: [532,254+musicExtra], timer: [532,timerMode === 1 ? 266 : 190],
         explore: [532,338], mixer: [532,328], calendar: [532,328], notes: [532,328],
-        bell: [532,328], settings: [532,428], system: [532,inDetail ? 384 : 318],
+        bell: [532,328], settings: [532,460], system: [532,inDetail ? 384 : 318],
         tools: [532,338], camera: [532,328], downloads: [532,328], folder: [532,328],
         clipboard: [532,328], capture: [532,328], agents: [532,328], watch: [532,328]
     })
@@ -199,9 +212,12 @@ PanelWindow {
     readonly property var desired: sizes[page] || sizes.controls
     readonly property bool playing: !!player?.isPlaying
     readonly property bool reading: volumeTip.running && prefs.showReading
-    readonly property var compactItems: prefs.compactOrder.split(",").filter(k=>k==="music" ? playing : k==="timer" ? timing : k==="resources" ? prefs.resourcePin : k==="battery" && UPower.displayDevice?.isPresent)
-    readonly property int restingWidth: reading ? 316 : sessionLabel ? 340 : timing ? 264 : playing || prefs.resourcePin ? 252 : 192
-    readonly property int bodyWidth: Math.min(desired[0],width-124)
+    readonly property var compactItems: prefs.compactOrder.split(",").filter(k=>k==="music" ? (playing || (!!musicClock.title && (musicClock.musicApp || !!playerId || player?.dbusName===recentPlayer))) : k==="timer" ? timing : k==="resources" ? prefs.resourcePin : k==="battery" && UPower.displayDevice?.isPresent)
+    readonly property bool compactMusic: compactItems.slice(0,2).includes("music")
+    readonly property int restingWidth: Math.min(width-24, reading ? 316 : compactMusic ?
+        (sessionLabel ? 528 : timing || prefs.resourcePin ? 436 : 384) :
+        sessionLabel ? 340 : timing ? 264 : prefs.resourcePin ? 252 : 192)
+    readonly property int bodyWidth: Math.min(desired[0],width-(page==="deck"?16:124))
     property var pads: [""]
     property int padIndex: 0
     readonly property string note: pads[padIndex] ?? ""
@@ -408,8 +424,8 @@ PanelWindow {
         }
         focus: true
         Window.onActiveChanged: if (!Window.active && win.expanded) lostFocus.restart()
-        Behavior on width { enabled: prefs.motion; NumberAnimation { duration: win.expanded ? 440 : 300; easing.type: win.expanded ? Easing.OutBack : Easing.OutCubic; easing.overshoot: .85 } }
-        Behavior on height { enabled: prefs.motion; NumberAnimation { duration: win.expanded ? 380 : 260; easing.type: win.expanded ? Easing.OutBack : Easing.OutCubic; easing.overshoot: .72 } }
+        Behavior on width { enabled: prefs.motion; NumberAnimation { duration: win.expanded ? 270 : 205; easing.type: win.expanded ? Easing.OutBack : Easing.OutCubic; easing.overshoot: .85 } }
+        Behavior on height { enabled: prefs.motion; NumberAnimation { duration: win.expanded ? 255 : 195; easing.type: win.expanded ? Easing.OutBack : Easing.OutCubic; easing.overshoot: .72 } }
         Keys.onEscapePressed: if (win.page==="deck" && win.overlay) win.overlay=""; else if (win.inDetail) win.metricIndex = -1; else if (win.page === "explore" && win.expanded) win.explore(); else win.collapse()
         Keys.onPressed: event => {
             if (!win.expanded) return
@@ -488,7 +504,7 @@ PanelWindow {
             })
             onLoaded: fade.restart()
             onVisibleChanged: if (visible) fade.restart()
-            NumberAnimation { id: fade; target: body; property: "opacity"; from: 0; to: 1; duration: prefs.motion ? 125 : 0 }
+            NumberAnimation { id: fade; target: body; property: "opacity"; from: 0; to: 1; duration: prefs.motion ? 90 : 0 }
         }
     }
     component Quick: IconButton {

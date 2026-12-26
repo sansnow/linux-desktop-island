@@ -159,9 +159,9 @@ Item {
             Loader {
                 required property string modelData
                 required property int index
-                width: stage.keys.length === 1 ? stage.width : (stage.width - 22) / 2
+                width: stage.keys.length === 1 ? stage.width : (stage.width - 12) / 2
                 height: stage.height
-                x: index * (width + 22)
+                x: index * (width + 12)
                 sourceComponent: stage.screens[modelData]
             }
         }

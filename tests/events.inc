@@ -13,6 +13,29 @@
         }
         return null
     }
+    QtObject {
+        id: fakeSong
+        property string trackTitle: "Test A"
+        property string trackArtist: "Test artist"
+        property string trackAlbum: "Test album"
+        property string dbusName: "test"
+        property string identity: "Test player"
+        property bool isPlaying: true
+        property bool positionSupported: true
+        property bool lengthSupported: true
+        property bool canSeek: true
+        property real rate: 1
+        property real length: 180
+        property real position: 2
+        property var metadata: ({"xesam:asText":"[00:01]First line\n[00:03]Next line\n[00:06]"})
+    }
+    Playback {
+        id: synthetic
+        player: fakeSong
+        detailed: false
+        online: false
+        showLyrics: false
+    }
     property int step: 0
     property int tour: 0
     property var targets: ["mixer","music","system","notes","settings","calendar","camera","tools","bell","capture","folder","downloads","clipboard","agents","watch"]
@@ -22,11 +45,22 @@
         onTriggered: {
             if (++attempts > 35) { check(false,"timeout at step "+step); return }
             if (step === 0) {
-                if (attempts < 4 || !win.visible || surface.width !== win.restingWidth) return
+                if (attempts < 4 || synthetic.loading || !win.visible || surface.width !== win.restingWidth) return
                 check(telemetry.batteryTime({status:"Charging",capacity:60,energy:30,power:20},null)==="≈ 1h 30m to full","time to full")
                 check(telemetry.batteryTime({status:"Discharging",energy:10,power:20},null)==="≈ 30 min left","time remaining")
                 check(telemetry.batteryTime({status:"Full"},null)==="","full battery")
                 check(telemetry.batteryTime({status:"Charging",power:0},null)==="Estimating…","unknown estimate")
+                check(synthetic.caption === "First line","closed lyric")
+                fakeSong.position = 4
+                check(synthetic.caption === "Next line","progress")
+                fakeSong.isPlaying = false
+                synthetic.seek(1)
+                check(synthetic.caption === "First line" && fakeSong.position === 1,"paused seek")
+                synthetic.seek(9)
+                check(synthetic.caption.includes("Test A"),"instrumental gap")
+                fakeSong.trackTitle = "Test B"
+                fakeSong.metadata = ({"xesam:asText":"[00:01]New track"})
+                check(!synthetic.line,"clear old lyrics")
                 prefs.autoHide = false
                 prefs.hoverOpen = false
                 if (!win.expanded) click(surface,70,14)
@@ -36,6 +70,14 @@
                 const home=body.item
                 check(win.expanded && win.page===(tour===12?"controls":"deck") && !!home,"paired deck")
                 if (tour === 0) {
+                    if(synthetic.loading) return
+                    check(synthetic.line === "New track","lyrics on track change")
+                    const source=findNamed(home,"playerSource")
+                    click(source,10,10)
+                    const picker=findNamed(home,"playerPicker")
+                    check(picker.visible,"inline picker")
+                    picker.dismiss()
+                    check(!picker.visible,"dismiss inline picker")
                     check(win.pair.join(",")==="music,calendar","default pair")
                     click(findNamed(home,"activities"),12,12)
                     check(win.overlay==="edit","layout editor")
