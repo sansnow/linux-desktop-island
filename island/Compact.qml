@@ -13,7 +13,8 @@ Item {
         id: agent
         host: bar.host
         anchors.verticalCenter: parent.verticalCenter
-        x: bar.width - width - 10 - (bar.batteryOnly ? (bar.leading?.width ?? 0) + 8 : bar.trailing ? bar.trailing.width + 8 : 0)
+        x: bar.batteryOnly ? 9 : !bar.leading ? (bar.width - width) / 2 :
+            bar.width - width - 10 - (bar.trailing ? bar.trailing.width + 4 : 0)
     }
     function resourceText() {
         const m = host.metrics, s = m.sample;

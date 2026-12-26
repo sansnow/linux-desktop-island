@@ -244,8 +244,8 @@ PanelWindow {
     readonly property int normalWidth: compactMusic ?
         (sessionLabel ? 528 : timing || prefs.resourcePin ? 436 : 384) :
         sessionLabel ? 340 : timing ? 264 : prefs.resourcePin ? 252 : 192
-    readonly property int restingWidth: Math.min(width-24, reading ? 316 : !liveAgent.status ? normalWidth :
-        compactMusic ? normalWidth + 158 : compactBar.agentWidth)
+    readonly property int restingWidth: Math.min(width-24, reading ? 316 : !liveAgent.status || compactMusic ? normalWidth :
+        Math.max(normalWidth, compactBar.agentWidth))
     readonly property int bodyWidth: Math.min(desired[0],width-(page==="deck"?16:124))
     property var pads: [""]
     property int padIndex: 0

@@ -50,8 +50,8 @@
                 if (checkingBadge) {
                     if (surface.width !== win.restingWidth || !compactBar.visible) return
                     const badge = findNamed(compactBar, "agentBadge")
-                    check(badge.visible && badge.stat === "41% ctx", "live agent hint")
-                    click(badge,40,10)
+                    check(badge.visible && badge.width <= 28 && badge.text.includes("41% context"), "live agent hint")
+                    click(badge,badge.width/2,badge.height/2)
                     check(win.overlay === "lens" && win.expanded, "open Agent Lens from badge")
                     win.liveAgent = {}
                     win.deck()
