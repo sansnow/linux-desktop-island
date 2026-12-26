@@ -43,6 +43,7 @@ Item {
         visible: devices.active
         IslandCombo {
             id: choose
+            maximumRows: preview.small ? 3 : 6
             host: preview.host
             model: devices.item?.inputs.videoInputs ?? []; textRole: "description"; Layout.fillWidth: true
             onCountChanged: if (!count) preview.started = false

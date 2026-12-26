@@ -38,6 +38,7 @@
     }
     property int step: 0
     property int tour: 0
+    property int menuStep: 0
     property var targets: ["mixer","music","system","notes","settings","calendar","camera","tools","bell","capture","folder","downloads","clipboard","agents","watch"]
     Timer {
         interval: 110; running: true; repeat: true
@@ -84,8 +85,28 @@
                 } else if (tour===1) {
                     if(!findNamed(home,"editor")) return
                     const editor=findNamed(home,"editor")
-                    editor.setTile(1,"timer")
-                    check(win.pair[1]==="timer","pair timer")
+                    // Exercise the actual layer-shell dropdowns through their transitions.
+                    if (menuStep < 6) {
+                        const right = menuStep < 3
+                        const box = findNamed(editor, "activityTile"+(right ? 1 : 0))
+                        const popup = box.popup
+                        if (menuStep % 3 === 0) {
+                            click(box,box.width-15,15)
+                        } else if (menuStep % 3 === 1) {
+                            if (!popup.opened) return
+                            const list = popup.contentItem
+                            check(list.Window.window === surface.Window.window && popup.opacity === 1, "visible menu in island")
+                            check(list.mapToItem(surface,0,list.height).y <= surface.height, "menu inside input mask")
+                            click(list,30,32*(right ? 3 : 2)+15)
+                        } else {
+                            if (popup.visible) return
+                            check(win.pair.join(",")===(right ? "music,timer" : "weather,timer"),"activity selection")
+                        }
+                        menuStep++
+                        attempts=0
+                        return
+                    }
+                    editor.setTile(0,"music")
                     editor.setTile(1,"calendar")
                     win.overlay=""
                     win.cycle(1)

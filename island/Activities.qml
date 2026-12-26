@@ -88,6 +88,7 @@ ColumnLayout {
             model: 2
             IslandCombo {
                 id: box
+                objectName: "activityTile" + index
                 required property int index
                 Layout.fillWidth: true
                 host: editor.host

@@ -5,6 +5,7 @@ ComboBox {
     id: combo
     required property var host
     property list<string> glyphs: []
+    property int maximumRows: 8
     readonly property bool motion: host.config.motion
     readonly property string glyph: glyphs[currentIndex] || ""
     implicitWidth: 160
@@ -58,10 +59,11 @@ ComboBox {
         motion: combo.motion
     }
     popup: Popup {
-        popupType: Popup.Window
+        // A separate Wayland popup loses focus on the layer-shell panel.
+        popupType: Popup.Item
         y: combo.height + 4
         width: combo.width
-        height: Math.min(8, combo.count) * 32 + padding * 2
+        height: Math.min(combo.maximumRows, combo.count) * 32 + padding * 2
         padding: 6
         transformOrigin: Item.Top
         onVisibleChanged: combo.host.dialogOpen = visible
