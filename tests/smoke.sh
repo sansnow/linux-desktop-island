@@ -17,6 +17,7 @@ sed -i 's/else if (wasActive) dismiss.restart()/else if (wasActive) dismiss.stop
 cp tests/events.inc "$tmp/events"
 sed -i '2iimport QtTest' "$app/shell.qml"
 sed -i "/id: win$/r $tmp/events" "$app/shell.qml"
+sed -i 's/buffer.copy()/clipboardPage.host.copiedText = buffer.selectedText/' "$app/ClipboardPage.qml"
 echo "print('[\"test\"]')" > "$app/clipboard.py"
 sed -i "s@StandardPaths.writableLocation(StandardPaths.DownloadLocation)@\"file://$app\"@" "$app/Files.qml"
 timeout 42 quickshell -p "$app" 2>&1 | tee "$tmp/log"

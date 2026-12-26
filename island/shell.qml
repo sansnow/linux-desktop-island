@@ -152,7 +152,7 @@ PanelWindow {
         page === "settings" ? "Dynamic Island" : page === "explore" ? "" :
         modules.find(m=>(m[3] || m[0]) === page)?.[1] || ""
     readonly property var sizes: ({
-        controls: [532,244], music: [532,254+musicExtra], timer: [532,timerMode === 1 ? 226 : 190],
+        controls: [532,244], music: [532,254+musicExtra], timer: [532,timerMode === 1 ? 266 : 190],
         explore: [532,338], mixer: [532,328], calendar: [532,328], notes: [532,328],
         bell: [532,328], settings: [532,428], system: [532,inDetail ? 384 : 318],
         tools: [532,338], camera: [532,328], downloads: [532,328], folder: [532,328],
@@ -163,7 +163,7 @@ PanelWindow {
     readonly property bool playing: !!player?.isPlaying
     readonly property bool showTitle: playing && (coverHover.hovered || songNotice.running)
     readonly property bool reading: volumeTip.running && prefs.showReading
-    readonly property int restingWidth: reading ? 226 : timing ? 170 : playing ? (showTitle ? 296 : 242) : prefs.edgeNotch ? 168 : 140
+    readonly property int restingWidth: reading ? 226 : timing ? (sessionLabel ? 290 : 170) : playing ? (showTitle ? 296 : 242) : prefs.edgeNotch ? 168 : 140
     readonly property int bodyWidth: Math.min(desired[0],width-124)
     property var pads: [""]
     property int padIndex: 0
@@ -244,6 +244,8 @@ PanelWindow {
             onLevelChanged: win.showReading("sun",level)
         }
     }
+    property string pomodoroName: ""
+    readonly property string sessionLabel: timerMode === 1 && timing ? pomodoroName.trim() : ""
     property int timerMode: 0
     property int minutes: 15
     property bool timing: false
@@ -417,7 +419,12 @@ PanelWindow {
                 visible: !win.reading && win.timing
                 anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 8
                 Glyph { name: win.paused ? "pause" : "timer"; tint: "#ff9f0a"; size: 15 }
-                Caption { Layout.fillWidth: true; text: win.timeText; horizontalAlignment: Text.AlignRight; color: "#ff9f0a"; font.pixelSize: 13 }
+                Caption {
+                    visible: !!win.sessionLabel
+                    Layout.fillWidth: true; Layout.minimumWidth: 0
+                    text: win.sessionLabel; font.pixelSize: 12; font.weight: Font.Medium
+                }
+                Caption { Layout.fillWidth: !win.sessionLabel; Layout.minimumWidth: implicitWidth; text: win.timeText; horizontalAlignment: Text.AlignRight; color: "#ff9f0a"; font.pixelSize: 13 }
 
             }
             Item {

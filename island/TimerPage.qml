@@ -35,8 +35,27 @@ Item {
         }
         IconButton { visible: face.host.timing; glyph: "close"; text: "Cancel"; onClicked: face.host.stop() }
     }
+    TextField {
+        id: session
+        objectName: "pomodoroName"
+        visible: face.host.timerMode === 1
+        y: 43; width: parent.width; height: 34
+        text: face.host.pomodoroName
+        maximumLength: 64; leftPadding: 12; rightPadding: 12
+        font.pixelSize: 13; color: "white"; placeholderTextColor: "#999999"
+        placeholderText: "Session name (optional)"
+        background: Rectangle {
+            radius: 11; color: "#161616"
+            border.color: session.activeFocus ? face.orange : "transparent"
+        }
+        onTextEdited: face.host.pomodoroName = text
+        onAccepted: {
+            if (!face.host.timing) face.host.begin()
+            face.forceActiveFocus()
+        }
+    }
     RowLayout {
-        y: 48; width: parent.width; height: 82; spacing: 12
+        y: session.visible ? 88 : 48; width: parent.width; height: 82; spacing: 12
         Item {
             id: ruler
             Layout.fillWidth: true; Layout.fillHeight: true; clip: true
@@ -69,5 +88,5 @@ Item {
             font.pixelSize: ruler.visible ? 26 : 48; font.weight: Font.Medium
         }
     }
-    Caption { visible: face.host.timerMode === 1; y: 140; text: "4 sessions     ·     5 min break     ·     15 min long break"; color: "#999999"; font.pixelSize: 12 }
+    Caption { visible: face.host.timerMode === 1; y: 180; text: "4 sessions     ·     5 min break     ·     15 min long break"; color: "#999999"; font.pixelSize: 12 }
 }

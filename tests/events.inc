@@ -4,6 +4,15 @@
         if (!value) { console.error("SMOKE FAILED",message,win.page,win.expanded); failure.start() }
     }
     function click(item,x,y) { simulate.mouseClick(item,x,y,Qt.LeftButton,Qt.NoModifier,1) }
+    property string copiedText: ""
+    function findNamed(item, name) {
+        if (item.objectName === name) return item
+        for (const child of item.children) {
+            const found = findNamed(child, name)
+            if (found) return found
+        }
+        return null
+    }
     property int step: 0
     property var targets: ["mixer","music","system","notes","settings","calendar","camera","tools","bell","capture","folder","downloads","clipboard","agents","watch"]
     Timer {
@@ -33,12 +42,32 @@
                 click(body.item,470,18)
                 check(win.timing && win.seconds > 0,"start")
                 win.stop()
+                click(body.item,110,18)
+                check(win.timerMode === 1,"pomodoro tab")
+                const field = findNamed(body.item, "pomodoroName")
+                field.text = "Study"
+                field.textEdited()
+                field.accepted()
+                check(win.timing && win.sessionLabel === "Study" && win.restingWidth > 170,"named session")
+                win.collapse()
+                check(win.sessionLabel === "Study","compact name")
+                win.phase = 1
+                win.begin()
+                check(win.sessionLabel === "Study" && win.seconds === 300,"named break")
+                win.stop()
+                check(!win.sessionLabel,"clear label")
+                win.pinned = true
                 win.dropFiles(["file:///tmp/example.txt"])
             } else if (step === 5) {
                 check(win.shelf.length === 1 && win.page === "folder","shelf")
                 win.select(targets[0])
             } else if (step < targets.length+6) {
                 check(body.item && win.page === targets[step-6],"pages")
+                if (win.page === "clipboard") {
+                    if (!body.item.items.length) return
+                    click(body.item,100,85)
+                    check(win.copiedText === "test","copy clipboard card")
+                }
                 if (win.page === "calendar") prefs.calendarAccess=true
                 if (win.page === "notes") {
                     body.item.add("scratch")
