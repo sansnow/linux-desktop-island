@@ -17,7 +17,7 @@ Item {
                 implicitWidth: name.width+18; implicitHeight: 28
                 background: Rectangle { color: face.host.timerMode === index ? "#303030" : parent.hovered ? "#161616" : "transparent"; radius: 14 }
                 Caption { id: name; anchors.centerIn: parent; text: modelData; font.pixelSize: 12 }
-                onClicked: { face.host.timerMode = index; face.host.minutes = index === 1 ? 25 : 15 }
+                onClicked: { face.host.extraSeconds = 0; face.host.timerMode = index; face.host.minutes = index === 1 ? 25 : 15 }
             }
         }
         Caption {
@@ -84,7 +84,7 @@ Item {
         }
         Caption {
             Layout.fillWidth: !ruler.visible; horizontalAlignment: Text.AlignHCenter
-            text: face.host.timing ? face.host.timeText : face.host.timerMode === 2 ? "00:00" : face.host.minutes+":00"
+            text: face.host.timing ? face.host.timeText : face.host.timerMode === 2 ? "00:00" : face.host.formatTime(face.host.minutes*60+(face.host.timerMode===0?face.host.extraSeconds:0))
             font.pixelSize: ruler.visible ? 26 : 48; font.weight: Font.Medium
         }
     }

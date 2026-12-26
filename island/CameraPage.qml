@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 Item {
     id: preview
+    property bool small:false
     property bool started: false
     property bool choosing: false
     Loader {
@@ -47,21 +48,29 @@ Item {
         }
         Chip { text: "Stop"; visible: preview.started; onClicked: preview.started = false }
     }
+    Column {
+        visible: preview.small && !preview.choosing
+        anchors.centerIn:parent;spacing:9
+        Glyph {anchors.horizontalCenter:parent.horizontalCenter;name:"capture";size:24}
+        Caption {text:"Start mirror";font.pixelSize:13}
+        HandCursor {}
+        TapHandler {onTapped:{preview.choosing=true;preview.started=choose.count>0}}
+    }
     RowLayout {
-        anchors.centerIn: parent; visible: !preview.started || !choose.count; spacing: 16
+        anchors.centerIn: parent; visible: (!preview.small || preview.choosing) && (!preview.started || !choose.count); spacing: 16
         Rectangle {
-            width: 56; height: 56; radius: 18; color: "#111111"
+            visible:!preview.small; width: 56; height: 56; radius: 18; color: "#111111"
             Glyph { name: "capture"; size: 30; tint: "#aaaaaa"; anchors.centerIn: parent }
         }
         ColumnLayout {
-            Caption { text: preview.failure || (!devices.active || choose.count ? "Preview your camera in the island." : "No camera connected"); color: "#aaaaaa"; Layout.maximumWidth: 290; wrapMode: Text.Wrap }
+            Caption { visible:!preview.small || !!preview.failure || (devices.active && !choose.count); text: preview.failure || (!devices.active || choose.count ? "Preview your camera in the island." : "No camera connected"); color: "#aaaaaa"; Layout.maximumWidth: 290; wrapMode: Text.Wrap }
             RowLayout {
                 Chip {
-                    text: "Start Camera"; accent: true
+                    text: preview.small ? "Start mirror" : "Start Camera"; accent: true
                     enabled: !devices.active || choose.count > 0
                     onClicked: { preview.failure = ""; preview.choosing = true; preview.started = choose.count > 0 }
                 }
-                Chip { visible: !devices.active; text: "Choose camera"; onClicked: preview.choosing = true }
+                Chip { visible: !devices.active; text: preview.small ? "Choose" : "Choose camera"; onClicked: preview.choosing = true }
             }
         }
     }

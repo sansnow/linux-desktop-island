@@ -14,6 +14,7 @@
         return null
     }
     property int step: 0
+    property int tour: 0
     property var targets: ["mixer","music","system","notes","settings","calendar","camera","tools","bell","capture","folder","downloads","clipboard","agents","watch"]
     Timer {
         interval: 110; running: true; repeat: true
@@ -26,14 +27,53 @@
                 check(telemetry.batteryTime({status:"Discharging",energy:10,power:20},null)==="≈ 30 min left","time remaining")
                 check(telemetry.batteryTime({status:"Full"},null)==="","full battery")
                 check(telemetry.batteryTime({status:"Charging",power:0},null)==="Estimating…","unknown estimate")
-                prefs.openActivity = false
+                prefs.autoHide = false
                 prefs.hoverOpen = false
                 if (!win.expanded) click(surface,70,14)
                 win.pinned = true
             } else if (step === 1) {
-                if (!body.visible || !rightBottom.enabled) return
-                check(win.expanded && body.item && win.page === "controls","open")
-                rightBottom.forceActiveFocus(Qt.TabFocusReason)
+                if (!body.visible) return
+                const home=body.item
+                check(win.expanded && win.page===(tour===12?"controls":"deck") && !!home,"paired deck")
+                if (tour === 0) {
+                    check(win.pair.join(",")==="music,calendar","default pair")
+                    click(findNamed(home,"activities"),12,12)
+                    check(win.overlay==="edit","layout editor")
+                } else if (tour===1) {
+                    if(!findNamed(home,"editor")) return
+                    const editor=findNamed(home,"editor")
+                    editor.setTile(1,"timer")
+                    check(win.pair[1]==="timer","pair timer")
+                    editor.setTile(1,"calendar")
+                    win.overlay=""
+                    win.cycle(1)
+                } else if (tour===2) {
+                    check(win.pair[1]==="weather","weather")
+                    win.cycle(1)
+                } else if (tour===3) {
+                    const dial=findNamed(home,"dial")
+                    dial.adjust(1)
+                    check(dial.total===360,"minute dial")
+                    dial.start()
+                    check(win.timing && win.seconds===360,"start dial")
+                    win.stop()
+                    win.cycle(1)
+                } else if (tour===4) {
+                    check(win.pair[1]==="mirror","mirror")
+                    win.deck("lyrics")
+                } else if (tour===5) {
+                    win.deck("lens")
+                } else if (tour===6) {
+                    win.deck("resources")
+                } else if (tour<=11) {
+                    if (win.metrics.sample.detail!==win.resourceKey) return
+                    if(tour===11){prefs.layoutIndex=0;win.select("controls")}
+                    else win.resourceIndex++
+                } else if (tour===12) {
+                    if(!rightBottom.enabled || rightBottom.width<43)return
+                    rightBottom.forceActiveFocus(Qt.TabFocusReason)
+                }
+                if(tour++<12){attempts=0;return}
             } else if (step === 2) {
                 if (!hints.showing) {
                     if (!rightBottom.visualFocus) simulate.mouseMove(rightBottom,22,22,1,Qt.NoButton,Qt.NoModifier)
@@ -72,7 +112,7 @@
             } else if (step === 5) {
                 if (!body.visible) return
                 prefs.motion = false
-                check(win.shelf.length === 1 && win.page === "folder","shelf")
+                check(win.shelf.length === 1 && win.overlay === "shelf","shelf")
                 win.select(targets[0])
             } else if (step < targets.length+6) {
                 check(body.item && win.page === targets[step-6],"pages")

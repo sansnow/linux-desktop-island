@@ -20,7 +20,7 @@ sed -i "/id: win$/r $tmp/events" "$app/shell.qml"
 sed -i 's/buffer.copy()/clipboardPage.host.copiedText = buffer.selectedText/' "$app/ClipboardPage.qml"
 echo "print('[\"test\"]')" > "$app/clipboard.py"
 sed -i "s@StandardPaths.writableLocation(StandardPaths.DownloadLocation)@\"file://$app\"@" "$app/Files.qml"
-timeout 42 quickshell -p "$app" 2>&1 | tee "$tmp/log"
+timeout 52 quickshell -p "$app" 2>&1 | tee "$tmp/log"
 grep -q 'SMOKE OK' "$tmp/log"
 if grep -Eq 'WARN scene|ERROR|SMOKE FAILED' "$tmp/log"; then exit 1; fi
 ./install.sh --uninstall

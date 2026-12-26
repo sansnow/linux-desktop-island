@@ -34,7 +34,10 @@ PanelWindow {
         metricIndex = -1
         musicExtra = 0
     }
-    onExpandedChanged: hints.dismiss()
+    onExpandedChanged: {
+        hints.dismiss()
+        if (!expanded) dialogOpen=false
+    }
     implicitHeight: Math.min(600, screen.height)
     mask: Region {
         item: surface
@@ -49,14 +52,24 @@ PanelWindow {
     Settings {
         id: prefs
         location: Qt.resolvedUrl("file://" + Quickshell.statePath("island.ini"))
-        property bool hoverOpen: false
+        property bool hoverOpen: true
+        property int delay: 180
+        property int barHeight: 34
+        property string layouts: "music,calendar;music,weather;music,timer;timer,mirror"
+        property int layoutIndex: 0
+        property string pins: "shelf,timer,weather,resources"
+        property string compactOrder: "music,timer,resources,battery"
+        property bool resourcePin: false
+        property string city: ""
+        property string cities: ""
+        property bool fahrenheit: false
+        property bool lensAccess: false
+        onLensAccessChanged: if (!lensAccess) { win.lensData=[]; win.lensUpdated=0 }
         property bool calendarAccess: false
         property bool watchNotifications: false
-        property bool closeOnExit: false
-        property bool openActivity: true
+        property bool autoHide: true
         property bool showReading: true
         property bool motion: true
-        property bool returnHome: false
         property bool edgeNotch: true
         property int offset: 2
     }
@@ -86,7 +99,30 @@ PanelWindow {
     }
     onAwakeChanged: { if (!awake) awakeMinutes=0 }
     Timer { interval: Math.max(1, win.awakeMinutes)*60000; running: win.awake && win.awakeMinutes>0; onTriggered: win.awake=false }
-    property string page: "controls"
+    readonly property alias config: prefs
+    property string page: "deck"
+    property string overlay: ""
+    property int resourceIndex: 0
+    readonly property bool pinnedResourceVisible: !expanded && compactItems.slice(0,2).includes("resources")
+    readonly property string resourceKey: ["cpu","ram","power","disk","down"][resourceIndex]
+    readonly property bool resourcesOpen: expanded && page === "deck" && overlay === "resources"
+    readonly property var layouts: prefs.layouts.split(";")
+    readonly property var pair: (layouts[prefs.layoutIndex] || layouts[0]).split(",")
+    property bool dialogOpen: false
+    property var clippings: []
+    property var weatherCache: ({})
+    property var lensData: []
+    property double lensUpdated: 0
+    function deck(view="") {
+        overlay=view
+        select("deck")
+        if (body.item) body.item.forceActiveFocus()
+    }
+    function cycle(by) {
+        overlay=""
+        prefs.layoutIndex = (prefs.layoutIndex+by+layouts.length)%layouts.length
+    }
+    function showMenu() { context.popup() }
     property string lastPage: "controls"
     property var players: Mpris.players.values.filter(p => p.isPlaying || (p.trackTitle && p.canPlay))
     property string playerId: ""
@@ -102,8 +138,8 @@ PanelWindow {
     readonly property string activeMetric: inDetail ? telemetry.cards[metricIndex][0] : ""
     Telemetry {
         id: telemetry
-        active: win.systemVisible || (win.panelOpen && win.panelTab >= 3 && win.panelTab <= 6)
-        detail: win.inDetail ? win.activeMetric : win.panelOpen && win.panelTab === 4 ? "network" : ""
+        active: win.resourcesOpen || win.pinnedResourceVisible || win.systemVisible || (win.panelOpen && win.panelTab >= 3 && win.panelTab <= 6)
+        detail: win.resourcesOpen ? win.resourceKey : win.inDetail ? win.activeMetric : win.panelOpen && win.panelTab === 4 ? "network" : ""
     }
     function showPanel(tab) {
         panelTab = tab
@@ -152,6 +188,7 @@ PanelWindow {
         page === "settings" ? "Dynamic Island" : page === "explore" ? "" :
         modules.find(m=>(m[3] || m[0]) === page)?.[1] || ""
     readonly property var sizes: ({
+        deck: [564,overlay==="edit" ? 406 : overlay==="shelf" && !shelf.length && !clippings.length ? 194 : 232],
         controls: [532,244], music: [532,254+musicExtra], timer: [532,timerMode === 1 ? 266 : 190],
         explore: [532,338], mixer: [532,328], calendar: [532,328], notes: [532,328],
         bell: [532,328], settings: [532,428], system: [532,inDetail ? 384 : 318],
@@ -161,9 +198,9 @@ PanelWindow {
     property int musicExtra: 0
     readonly property var desired: sizes[page] || sizes.controls
     readonly property bool playing: !!player?.isPlaying
-    readonly property bool showTitle: playing && (coverHover.hovered || songNotice.running)
     readonly property bool reading: volumeTip.running && prefs.showReading
-    readonly property int restingWidth: reading ? 226 : timing ? (sessionLabel ? 290 : 170) : playing ? (showTitle ? 296 : 242) : prefs.edgeNotch ? 168 : 140
+    readonly property var compactItems: prefs.compactOrder.split(",").filter(k=>k==="music" ? playing : k==="timer" ? timing : k==="resources" ? prefs.resourcePin : k==="battery" && UPower.displayDevice?.isPresent)
+    readonly property int restingWidth: reading ? 316 : sessionLabel ? 340 : timing ? 264 : playing || prefs.resourcePin ? 252 : 192
     readonly property int bodyWidth: Math.min(desired[0],width-124)
     property var pads: [""]
     property int padIndex: 0
@@ -172,6 +209,7 @@ PanelWindow {
     property bool noteError: false
     property var shelf: []
     function select(key) {
+        if (["resources","shelf","lens","weather","lyrics","edit"].includes(key)) { deck(key); return }
         if (!sizes[key]) return
         if (key !== "explore" && key !== "settings") lastPage = key
         panelOpen = false
@@ -181,10 +219,7 @@ PanelWindow {
         expanded = true
     }
     function explore() { select(page === "explore" && expanded ? lastPage : "explore") }
-    function open() {
-        select(prefs.openActivity && timing ? "timer" :
-               prefs.openActivity && playing ? "music" : prefs.returnHome ? "controls" : lastPage)
-    }
+    function open() { deck() }
     function collapse() {
         metricIndex = -1
         musicExtra = 0
@@ -196,16 +231,12 @@ PanelWindow {
     function launch(args) { if (!pinned) collapse(); Quickshell.execDetached(args) }
     function dropFiles(urls) {
         shelf = [...new Set(shelf.concat(Array.from(urls, u => u.toString()).filter(u => u.startsWith("file:"))))]
-        select("folder")
+        deck("shelf")
     }
 
     IdleInhibitor { enabled: win.awake; window: win }
     PwObjectTracker { objects: [win.sink,win.mic].filter(Boolean) }
-    Timer { id: songNotice; interval: 2500 }
-    Connections {
-        target: win.player
-        function onTrackTitleChanged() { if (win.playing && !win.expanded) songNotice.restart() }
-    }
+
     property string readingIcon: "volume"
     property real readingValue: 0
     function showReading(icon, value) {
@@ -247,7 +278,9 @@ PanelWindow {
     property string pomodoroName: ""
     readonly property string sessionLabel: timerMode === 1 && timing ? pomodoroName.trim() : ""
     property int timerMode: 0
-    property int minutes: 15
+    property int minutes: 5
+    property int extraSeconds: 0
+    property int duration: 0
     property bool timing: false
     property bool paused: false
     property int seconds: 0
@@ -261,7 +294,8 @@ PanelWindow {
     }
     function begin() {
         timing = true
-        seconds = timerMode === 2 ? 0 : timerMode === 1 && phase%2 ? (phase === 7 ? 15 : 5)*60 : minutes*60
+        seconds = timerMode === 2 ? 0 : timerMode === 1 && phase%2 ? (phase === 7 ? 15 : 5)*60 : Math.max(1,minutes*60+(timerMode===0 ? extraSeconds : 0))
+        duration = seconds
         resume()
     }
     function stop() { timing = false; paused = false; phase = 0; seconds = 0 }
@@ -319,13 +353,16 @@ PanelWindow {
         function toggle(): void { win.toggle() }
         function panel(): void { win.showPanel(3) }
         function metric(index: int): void { if (index>=0 && index<7) win.showMetric(index) }
-        function openPage(key: string): void { win.select(key) }
+        function openPage(key: string): void { if (key === "deck") win.deck(); else win.select(key) }
         function status(): string { return win.expanded ? win.page : "compact" }
         function quit(): void { Qt.quit() }
     }
     Menu {
         id: context
         popupType: Popup.Window
+        ActionMenuItem { text: "Activities"; onTriggered: win.deck("edit") }
+        ActionMenuItem { text: "Home"; onTriggered: win.deck() }
+        ActionMenuItem { text: "Resources"; onTriggered: win.deck("resources") }
         ActionMenuItem { text: "Explore"; onTriggered: win.select("explore") }
         ActionMenuItem { text: "Keep Open"; checkable: true; checked: win.pinned; onTriggered: { if (!win.expanded) win.open(); win.pinned = !win.pinned } }
         ActionMenuItem { text: "System panel"; onTriggered: win.showPanel(3) }
@@ -334,20 +371,20 @@ PanelWindow {
         MenuSeparator {}
         ActionMenuItem { text: "Quit Pico Island"; onTriggered: Qt.quit() }
     }
-    Timer { id: hoverTimer; interval: 250; onTriggered: if (!win.expanded && !context.visible) win.open() }
+    Timer { id: hoverTimer; interval: prefs.delay; onTriggered: if (!win.expanded && !context.visible) win.open() }
     Timer {
         id: exitTimer; interval: 180
-        onTriggered: if (!win.pinned && !context.visible && !hovered && prefs.closeOnExit) win.collapse()
+        onTriggered: if (!win.pinned && !win.dialogOpen && !context.visible && !hovered && prefs.autoHide) win.collapse()
         readonly property bool hovered: over.hovered || leftTop.hovered || leftBottom.hovered || rightTop.hovered || rightBottom.hovered || bottomKey.hovered
         onHoveredChanged: if (hovered) stop(); else if (win.expanded) restart()
     }
-    Timer { id: lostFocus; interval: 120; onTriggered: if (!win.pinned && !context.visible && !surface.Window.active && !over.hovered) win.collapse() }
+    Timer { id: lostFocus; interval: 120; onTriggered: if (!win.pinned && !win.dialogOpen && !context.visible && !surface.Window.active && !over.hovered) win.collapse() }
     Rectangle {
         id: surface
         anchors.horizontalCenter: parent.horizontalCenter
         y: prefs.edgeNotch ? 0 : prefs.offset
         width: win.expanded ? win.bodyWidth : win.restingWidth
-        height: win.expanded ? win.desired[1] : prefs.edgeNotch ? 32 : 28
+        height: win.expanded ? win.desired[1] : prefs.barHeight
         color: "black"
         radius: Math.min(28,height/2)
         topLeftRadius: prefs.edgeNotch ? 0 : radius
@@ -373,9 +410,14 @@ PanelWindow {
         Window.onActiveChanged: if (!Window.active && win.expanded) lostFocus.restart()
         Behavior on width { enabled: prefs.motion; NumberAnimation { duration: win.expanded ? 440 : 300; easing.type: win.expanded ? Easing.OutBack : Easing.OutCubic; easing.overshoot: .85 } }
         Behavior on height { enabled: prefs.motion; NumberAnimation { duration: win.expanded ? 380 : 260; easing.type: win.expanded ? Easing.OutBack : Easing.OutCubic; easing.overshoot: .72 } }
-        Keys.onEscapePressed: if (win.inDetail) win.metricIndex = -1; else if (win.page === "explore" && win.expanded) win.explore(); else win.collapse()
+        Keys.onEscapePressed: if (win.page==="deck" && win.overlay) win.overlay=""; else if (win.inDetail) win.metricIndex = -1; else if (win.page === "explore" && win.expanded) win.explore(); else win.collapse()
         Keys.onPressed: event => {
             if (!win.expanded) return
+            if (win.page==="deck" && (event.key===Qt.Key_Left || event.key===Qt.Key_Right)) {
+                win.cycle(event.key===Qt.Key_Left?-1:1)
+                event.accepted=true
+                return
+            }
             if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.AltModifier)) {
                 const m = win.modules.find(m => m[2].charCodeAt(0) === event.key)
                 if (m) { win.select(m[3] || m[0]); event.accepted = true }
@@ -393,84 +435,35 @@ PanelWindow {
             onClicked: event => { if (!win.expanded || event.y<36) win.toggle() }
             onWheel: event => {
                 if (win.expanded) { event.accepted=false; return }
+                if (event.pixelDelta.y && !prefs.hoverOpen) { if(event.pixelDelta.y>0)win.open(); return }
                 const a = win.sink?.audio
                 if (a) a.volume = Math.max(0,Math.min(1,a.volume+event.angleDelta.y/4000))
             }
         }
         DropArea {
             anchors.fill: parent
-            onEntered: drag => { if (drag.hasUrls) win.select("folder"); else drag.accepted = false }
-            onDropped: drop => { win.dropFiles(drop.urls); drop.accept(Qt.CopyAction) }
+            onEntered: drag => {
+                if (drag.hasUrls || drag.hasText) { if (win.overlay!=="shelf" || win.page!=="deck" || !win.expanded) win.deck("shelf") }
+                else drag.accepted=false
+            }
+            onDropped: drop => {
+                if (drop.hasUrls) win.dropFiles(drop.urls)
+                const text = drop.hasUrls ? Array.from(drop.urls,String).filter(u=>!u.startsWith("file:")) : [drop.text]
+                win.clippings = [...new Set(win.clippings.concat(text.filter(Boolean)))]
+                drop.accept(Qt.CopyAction)
+            }
         }
-        Item {
-            anchors.fill: parent
-            visible: !win.expanded && surface.height < 45
-            RowLayout {
-                visible: win.reading
-                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
-                Glyph { name: win.readingIcon; size: 14 }
-                Rectangle {
-                    Layout.fillWidth: true; height: 5; radius: 3; color: "#454545"
-                    Rectangle { height: 5; radius: 3; width: parent.width * Math.min(1,win.readingValue); color: "white" }
-                }
-                Caption { font.pixelSize: 11; text: Math.round(win.readingValue*100)+"%" }
-            }
-            RowLayout {
-                visible: !win.reading && win.timing
-                anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 8
-                Glyph { name: win.paused ? "pause" : "timer"; tint: "#ff9f0a"; size: 15 }
-                Caption {
-                    visible: !!win.sessionLabel
-                    Layout.fillWidth: true; Layout.minimumWidth: 0
-                    text: win.sessionLabel; font.pixelSize: 12; font.weight: Font.Medium
-                }
-                Caption { Layout.fillWidth: !win.sessionLabel; Layout.minimumWidth: implicitWidth; text: win.timeText; horizontalAlignment: Text.AlignRight; color: "#ff9f0a"; font.pixelSize: 13 }
-
-            }
-            Item {
-                visible: !win.reading && !win.timing && win.playing
-                anchors.fill: parent
-                Artwork {
-                    x: 5; anchors.verticalCenter: parent.verticalCenter; width: 22; height: 22; radius: prefs.edgeNotch ? 5 : 11; player: win.player
-                    HoverHandler { id: coverHover }
-                }
-                Caption {
-                    visible: win.showTitle; x: 34; y: 0; height: 28; width: Math.max(0,parent.width-70)
-                    text: win.player?.trackTitle || win.player?.identity || ""; font.pixelSize: 12; font.weight: Font.Medium
-                }
-                Item {
-                    width: 32; height: 28; anchors.right: parent.right
-                    HoverHandler { id: barsHover }
-                    Row {
-                        anchors.centerIn: parent; visible: !barsHover.hovered; spacing: 2
-                        Repeater {
-                            model: 6
-                            Rectangle {
-                                required property int index
-                                width: 2; height: 11; radius: 1; color: "#ff375f"; anchors.verticalCenter: parent.verticalCenter
-                                transform: Scale {
-                                    origin.y: 5.5
-                                    SequentialAnimation on yScale {
-                                        running: win.playing && !win.expanded && !win.timing && !barsHover.hovered
-                                        loops: Animation.Infinite
-                                        NumberAnimation { to: .28; duration: 180+index*61 }
-                                        NumberAnimation { to: 1; duration: 300-index*57 }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    IconButton { visible: barsHover.hovered; glyph: "pause"; size: 12; onClicked: win.player?.togglePlaying() }
-                }
-            }
+        Compact {
+            anchors.fill: parent; host:win
+            visible: !win.expanded && surface.height <= prefs.barHeight+5
         }
         RowLayout {
             x:14; y:0; height:36; width: parent.width-28
-            visible: win.expanded && surface.width >= win.bodyWidth-8
+            visible: win.expanded && win.page!=="deck" && surface.width >= win.bodyWidth-8
             IconButton {
-                visible: win.inDetail || win.page==="explore"
+                visible: true
                 glyph: "back"; size: 13; text: "Back"
-                onClicked: if (win.inDetail) win.metricIndex = -1; else win.explore()
+                onClicked: if (win.inDetail) win.metricIndex = -1; else win.deck()
             }
             Caption { text: win.heading; font.pixelSize:16; font.weight:Font.DemiBold; Layout.fillWidth:true }
             IconButton {
@@ -482,13 +475,13 @@ PanelWindow {
             id: body
             width: win.bodyWidth-28
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 48
+            y: win.page==="deck" ? 7 : 48
             height: win.desired[1]-y-16
             active: win.expanded
             visible: surface.width >= win.bodyWidth-8 && surface.height >= win.desired[1]-10
             sourceComponent: pages[win.page] ?? null
             property var pages: ({
-                agents: agentView, watch: watchView, bell: notificationView, controls: controlsView, explore: gallery, mixer: mixerView, timer: timerView, music: musicView,
+                deck: deckView, agents: agentView, watch: watchView, bell: notificationView, controls: controlsView, explore: gallery, mixer: mixerView, timer: timerView, music: musicView,
                 calendar: calendarView, notes: notesView, system: systemView, settings: settingsView,
                 tools: toolsView, downloads: filesView, folder: filesView, clipboard: clipboardView,
                 camera: cameraView, capture: captureView
@@ -502,7 +495,7 @@ PanelWindow {
         required property string key
         property int side: 0
         property int row: 0
-        property real progress: win.expanded ? 1 : 0
+        property real progress: win.expanded && win.page!=="deck" ? 1 : 0
         Behavior on progress { enabled: prefs.motion; NumberAnimation { duration: win.expanded ? 380 : 160; easing.type: Easing.OutCubic } }
         width: progress > 0 ? 44 : 0; height: width
         scale: .4+.6*progress; opacity: progress
@@ -529,6 +522,7 @@ PanelWindow {
     Quick { id: rightTop; key: "settings"; side: 1 }
     Quick { id: rightBottom; key: "mixer"; side: 1; row: 1 }
     Quick { id: bottomKey; key: "music" }
+    Component { id: deckView; Deck { host:win } }
     Component { id: notificationView; Notifications { host: win; settings: prefs } }
     Component { id: controlsView; Controls { host: win } }
     Component { id: gallery; Explore { host: win } }

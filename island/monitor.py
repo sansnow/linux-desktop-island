@@ -75,8 +75,11 @@ def snapshot(temps):
     pressure = re.search(r"some avg10=([\d.]+)", read("/proc/pressure/memory"))
     zram = [read(p).split() for p in Path("/sys/block").glob("zram*/mm_stat")]
     cpu = psutil.cpu_percent(percpu=True)
+    times = psutil.cpu_times_percent()
     freq = psutil.cpu_freq()
     return dict(cpu=round(sum(cpu)/max(1,len(cpu)),1), cores=cpu,
+        user=times.user+times.nice, system=times.system+times.irq+times.softirq, idle=times.idle,
+        kernel=ram.slab,
         mhz=round(freq.current) if freq else None, uptime=int(time.time()-psutil.boot_time()),
         ram=ram.percent, used=ram.total-ram.available, total=ram.total, cache=ram.cached,
         compressed=sum(int(z[1]) for z in zram if len(z)>1) if zram else None,
@@ -116,6 +119,21 @@ def top_processes():
         except (OSError, IndexError, ValueError):
             continue
     return cpu, rss
+
+
+def process_io():
+    counters = {}
+    for pid in os.listdir("/proc"):
+        if not pid.isdecimal():
+            continue
+        root = "/proc/" + pid
+        raw = read(root + "/io")
+        if not raw:
+            continue
+        name = read(root + "/comm")
+        if name:
+            counters[pid, name] = sum(map(int, re.findall(r"^(?:read|write)_bytes: (\d+)", raw, re.M)))
+    return counters
 
 
 def ranked(now, before, elapsed, factor=1):
@@ -195,6 +213,7 @@ class Sampler:
         self.net = self.initial_net = network()
         self.io = self.initial_io = storage()
         self.cpu, self.tcp, self.drm = {}, {}, {}
+        self.app_io = {}
         self.owners, self.descriptors = {}, []
         self.rediscover_at = self.temperatures_at = 0
         self.last_detail = None
@@ -203,6 +222,7 @@ class Sampler:
         self.idle = number(self.rc6,1000) if self.rc6 else None
         self.then = time.monotonic()
         psutil.cpu_percent(percpu=True)
+        psutil.cpu_times_percent()
 
     def poll(self, detail=""):
         now = time.monotonic()
@@ -241,6 +261,12 @@ class Sampler:
             self.cpu = cpu
         else:
             self.cpu = {}
+        if detail=="disk":
+            latest = process_io()
+            data["apps"] = ranked(latest, self.app_io, dt)
+            self.app_io = latest
+        else:
+            self.app_io = {}
         if detail=="gpu":
             if discover:
                 self.descriptors = list(drm_descriptors())

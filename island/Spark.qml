@@ -2,6 +2,8 @@ import QtQuick
 Canvas {
     id: chart
     required property var metrics
+    property var samples: metrics.history
+    property bool showScale:true
     required property string metric
     required property color tint
     property string second: ""
@@ -10,17 +12,17 @@ Canvas {
         if (ceiling) return ceiling
         const primary = metric, secondary = second
         let maximum = 1
-        for (const s of metrics.history)
+        for (const s of chart.samples)
             maximum = Math.max(maximum, s[primary] || 0, s[secondary] || 0)
         return maximum * 1.12
     }
     onMetricChanged: requestPaint()
     onVisibleChanged: if (visible) requestPaint()
-    Connections { target: chart.metrics; function onHistoryChanged() { if (chart.visible) chart.requestPaint() } }
+    onSamplesChanged:if(visible)requestPaint()
     onPaint: {
         const ctx = getContext("2d")
         ctx.reset()
-        const series = metrics.history
+        const series = chart.samples
         if (!series.length) return
         const baseline = height-1
         ctx.lineWidth = .75
@@ -56,6 +58,7 @@ Canvas {
         trace(metric,tint)
     }
     Caption {
+        visible:chart.showScale
         text: chart.ceiling ? "100%" : chart.metric==="power" ? chart.metrics.watts(chart.peak) : chart.metrics.rate(chart.peak)
         font.pixelSize: 9; color: "#a8a8aa"
         Rectangle { anchors.fill: parent; anchors.margins: -1; radius: 3; color: "#202022"; z: -1 }
@@ -64,7 +67,7 @@ Canvas {
     Item {
         anchors.fill:parent
         visible:pointer.hovered && !!reading
-        readonly property var samples:pointer.hovered ? chart.metrics.history : []
+        readonly property var samples:pointer.hovered ? chart.samples : []
         readonly property int idx:Math.round(Math.min(1,Math.max(0,pointer.point.position.x/Math.max(1,width)))*(samples.length-1))
         readonly property var reading:samples[idx]
         readonly property real pos:width*(samples.length<=1 ? 1 : idx/(samples.length-1))

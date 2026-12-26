@@ -12,7 +12,7 @@ ColumnLayout {
         Chip { text: "Quit"; onClicked: Qt.quit() }
     }
     Repeater {
-        model: [["Open on hover","hoverOpen"],["Close on pointer exit","closeOnExit"],["Open current activity","openActivity"],["Return to Controls","returnHome"],["Level indicators","showReading"],["Notifications page access","watchNotifications"],["Calendar events","calendarAccess"],["Animations","motion"],["Attach to top edge","edgeNotch"]]
+        model: [["Open on hover","hoverOpen"],["Close on pointer exit","autoHide"],["Agent Lens local usage","lensAccess"],["Level indicators","showReading"],["Notifications page access","watchNotifications"],["Calendar events","calendarAccess"],["Animations","motion"],["Attach to top edge","edgeNotch"]]
         RowLayout {
             required property var modelData
             Caption { Layout.fillWidth: true; text: modelData[0]; font.pixelSize: 13 }

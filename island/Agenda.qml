@@ -29,12 +29,12 @@ ListView {
     Caption { anchors.centerIn:parent; visible:!agenda.count; text:"No events to show";color:"#999";font.pixelSize:12 }
     delegate: Rectangle {
         required property var modelData
-        width:agenda.width; height:46; radius:10;color:"#171719"
-        Rectangle {x:7;y:7;width:3;height:32;radius:2;color:parent.modelData?.eventColor || "#ff615c"}
-        Caption {x:17;y:6;width:parent.width-22;text:parent.modelData?.title || "";font.pixelSize:12}
+        width:agenda.width; height:39; radius:8;color:agenda.height<90?"transparent":"#171719"
+        Rectangle {x:1;y:4;width:3;height:31;radius:2;color:parent.modelData?.eventColor || "#ff615c"}
+        Caption {x:10;y:5;width:parent.width-80;text:parent.modelData?.title || "";font.pixelSize:12}
         Caption {
-            x:17;y:24;color:"#aaa";font.pixelSize:11
-            text:parent.modelData?.isAllDay ? "All day" : Qt.formatTime(parent.modelData?.startDateTime,"hh:mm")+" – "+Qt.formatTime(parent.modelData?.endDateTime,"hh:mm")
+            anchors.right:parent.right;y:4;color:"#bbb";font.pixelSize:11;horizontalAlignment:Text.AlignRight
+            text:parent.modelData?.isAllDay ? "All day" : Qt.formatTime(parent.modelData?.startDateTime,"hh:mm")+"\n"+Qt.formatTime(parent.modelData?.endDateTime,"hh:mm")
         }
         HandCursor {}
         TapHandler { onTapped: Quickshell.execDetached(["korganizer"]) }

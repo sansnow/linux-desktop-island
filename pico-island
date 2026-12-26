@@ -11,7 +11,7 @@ case "${1:-toggle}" in
     open|panel|metric|system)
         quickshell -p "$app" ipc call island status >/dev/null 2>&1 || quickshell -n -d -p "$app"
         case "$1" in
-            open) exec quickshell -p "$app" ipc call island openPage "${2:-controls}" ;;
+            open) exec quickshell -p "$app" ipc call island openPage "${2:-deck}" ;;
             system) exec quickshell -p "$app" ipc call island openPage system ;;
             panel) exec quickshell -p "$app" ipc call island panel ;;
             metric)

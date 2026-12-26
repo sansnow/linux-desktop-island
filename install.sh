@@ -59,7 +59,7 @@ Icon=preferences-desktop-activities
 Exec="$launcher"
 Terminal=false
 Categories=Utility;
-Keywords=Dynamic Island;Mixer;Timer;Music;
+Keywords=Dynamic Island;Mixer;Timer;Music;Weather;Calendar;Resources;
 StartupNotify=false
 DESKTOP
 if [[ "$autostart" == yes ]]; then
