@@ -69,7 +69,7 @@ def battery_info():
                 energy=number(bat/"energy_now", 1e6), capacity=number(bat/"energy_full", 1e6))
 
 
-def snapshot():
+def snapshot(temps):
     ram = psutil.virtual_memory()
     disk = shutil.disk_usage(Path.home())
     pressure = re.search(r"some avg10=([\d.]+)", read("/proc/pressure/memory"))
@@ -83,7 +83,7 @@ def snapshot():
         swap=psutil.swap_memory().used, pressure=float(pressure[1]) if pressure else None,
         diskFree=100*disk.free/disk.total, disk=100*disk.used/disk.total,
         free=disk.free, diskTotal=disk.total, diskUsed=disk.used,
-        **temperatures(), **battery_info())
+        **temps, **battery_info())
 
 
 def network():
@@ -126,47 +126,67 @@ def ranked(now, before, elapsed, factor=1):
     return sorted(((k,v) for k,v in scores.items() if v > 0), key=lambda item:-item[1])[:8]
 
 
-def tcp_bytes():
+def tcp_bytes(owners, discover):
     # Only aggregate counters and process names leave this collector.
     result = {}
     try:
-        lines = subprocess.run(["ss","-HtinpOe","state","established"],timeout=.7,
+        lines = subprocess.run(["ss", "-HtinpOe" if discover else "-HtinOe", "state", "established"],timeout=.7,
                                capture_output=True,text=True,errors="replace").stdout.splitlines()
     except (OSError,subprocess.TimeoutExpired):
         return result
+    # ss -p walks all file descriptors. Reuse the socket cookie and inode
+    # between discovery passes. Never assign a recycled inode to a previous app.
+    if discover:
+        owners.clear()
     for line in lines:
-        owner = re.search(r'\("([^"]+)",pid=(\d+)',line)
-        ino = re.search(r"ino:(\d+)",line)
-        if not owner or not ino:
+        match = re.search(r"ino:(\d+)\s+sk:(\w+)", line)
+        if not match:
             continue
-        fields = dict(re.findall(r"(bytes_received|bytes_sent):(\d+)",line))
-        result[ino[1],owner[2],owner[1]] = tuple(int(fields.get(k,0)) for k in ("bytes_received","bytes_sent"))
+        key = match.groups()
+        if discover:
+            owner = re.search(r'\("([^"]+)",pid=(\d+)', line)
+            if owner:
+                owners[key] = owner[2], owner[1]
+        if key in owners:
+            fields = dict(re.findall(r"(bytes_received|bytes_sent):(\d+)",line))
+            result[key + owners[key]] = tuple(int(fields.get(k,0)) for k in ("bytes_received","bytes_sent"))
     return result
 
 
-def gpu_clients():
-    # Deduplicate file descriptors shared by one DRM client.
-    result, seen = {}, set()
-    for proc in psutil.process_iter(["name","uids"]):
-        if not proc.info["uids"] or proc.info["uids"].real != os.getuid():
+def drm_descriptors():
+    # Read names only for processes with accessible DRM descriptors.
+    uid = os.getuid()
+    for pid in os.listdir("/proc"):
+        if not pid.isdecimal():
             continue
+        root = f"/proc/{pid}"
         try:
-            files = os.listdir(f"/proc/{proc.pid}/fd")
+            if os.stat(root).st_uid != uid:
+                continue
+            files = os.listdir(root + "/fd")
         except OSError:
             continue
         for fd in files:
             try:
-                if not os.readlink(f"/proc/{proc.pid}/fd/{fd}").startswith("/dev/dri/"):
-                    continue
+                if os.readlink(f"{root}/fd/{fd}").startswith("/dev/dri/"):
+                    yield root, fd
             except OSError:
                 continue
-            text = read(f"/proc/{proc.pid}/fdinfo/{fd}")
-            ident = re.search(r"drm-client-id:\s*(\d+)",text)
-            device = re.search(r"drm-pdev:\s*(\S+)",text)
-            if not ident or not device or (device[1],ident[1]) in seen:
-                continue
-            seen.add((device[1],ident[1]))
-            result[device[1],ident[1],proc.info["name"]] = sum(map(int,re.findall(r"drm-engine-[\w-]+:\s*(\d+) ns",text)))
+
+
+def gpu_clients(descriptors):
+    # fdinfo is read fresh, so closed or reused descriptors stop contributing.
+    result, seen = {}, set()
+    for root, fd in descriptors:
+        text = read(f"{root}/fdinfo/{fd}")
+        ident = re.search(r"drm-client-id:\s*(\d+)", text)
+        device = re.search(r"drm-pdev:\s*(\S+)", text)
+        if not ident or not device or (device[1],ident[1]) in seen:
+            continue
+        seen.add((device[1],ident[1]))
+        name = read(root + "/comm")
+        if name:
+            result[device[1],ident[1],name] = sum(map(int,re.findall(r"drm-engine-[\w-]+:\s*(\d+) ns",text)))
     return result
 
 
@@ -175,6 +195,9 @@ class Sampler:
         self.net = self.initial_net = network()
         self.io = self.initial_io = storage()
         self.cpu, self.tcp, self.drm = {}, {}, {}
+        self.owners, self.descriptors = {}, []
+        self.rediscover_at = self.temperatures_at = 0
+        self.last_detail = None
         self.card = next((c for c in SYS.glob("drm/card[0-9]*") if "-" not in c.name and (c/"device").exists()),None)
         self.rc6 = self.card/"gt/gt0/rc6_residency_ms" if self.card else None
         self.idle = number(self.rc6,1000) if self.rc6 else None
@@ -185,7 +208,16 @@ class Sampler:
         now = time.monotonic()
         dt = now-self.then
         self.then = now
-        data = snapshot()
+        if now >= self.temperatures_at:
+            self.temps = temperatures()
+            self.temperatures_at = now + 3
+        data = snapshot(self.temps)
+        # Discover clients on entry and every four seconds. Known clients
+        # still get live counters on every tick. Drop caches when leaving.
+        discover = detail != self.last_detail or now >= self.rediscover_at
+        if discover:
+            self.rediscover_at = now + 4
+        self.last_detail = detail
         for keys, fresh, previous, base in [(("down","up"),network(),self.net,self.initial_net),
                                             (("read","write"),storage(),self.io,self.initial_io)]:
             for i,k in enumerate(keys):
@@ -210,13 +242,16 @@ class Sampler:
         else:
             self.cpu = {}
         if detail=="gpu":
-            drm = gpu_clients()
+            if discover:
+                self.descriptors = list(drm_descriptors())
+            drm = gpu_clients(self.descriptors)
             data["apps"] = ranked(drm,self.drm,dt,1e-7)
             self.drm = drm
         else:
             self.drm = {}
+            self.descriptors = []
         if detail=="down":
-            tcp = tcp_bytes()
+            tcp = tcp_bytes(self.owners, discover)
             scores = defaultdict(lambda:[0,0])
             for key, pair in tcp.items():
                 if key in self.tcp:
@@ -224,10 +259,12 @@ class Sampler:
                         scores[key[-1]][i] += delta(pair[i],self.tcp[key][i],dt)
             data["apps"] = sorted(([k,*v] for k,v in scores.items() if sum(v)>0),key=lambda a:-sum(a[1:]))[:8]
             self.tcp = tcp
-            data["ip"] = next((a.address for row in psutil.net_if_addrs().values() for a in row
-                               if a.family == socket.AF_INET and not a.address.startswith("127.")), None)
         else:
             self.tcp = {}
+            self.owners.clear()
+        if detail in ("down", "network"):
+            data["ip"] = next((a.address for row in psutil.net_if_addrs().values() for a in row
+                               if a.family == socket.AF_INET and not a.address.startswith("127.")), None)
         data["detail"] = detail
         return data
 
@@ -235,13 +272,18 @@ class Sampler:
 if __name__ == "__main__":
     sampler = Sampler()
     detail = ""
+    pending = b""
     next_tick = time.monotonic()+.18
     while True:
         timeout = max(0,next_tick-time.monotonic())
         if select.select([sys.stdin],[],[],timeout)[0]:
-            line = sys.stdin.readline()
-            if not line: break
-            detail = line.strip()
+            # TextIOWrapper can buffer a second request that select cannot see.
+            chunk = os.read(sys.stdin.fileno(), 4096)
+            if not chunk: break
+            lines = (pending + chunk).split(b"\n")
+            pending = lines.pop()
+            if lines:
+                detail = lines[-1].decode("ascii").strip()
             continue
         next_tick = time.monotonic()+1
         print(json.dumps(sampler.poll(detail)),flush=True)
