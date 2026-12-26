@@ -39,13 +39,27 @@
     property int step: 0
     property int tour: 0
     property int menuStep: 0
+    property bool checkingBadge: false
     property var targets: ["mixer","music","system","notes","settings","calendar","camera","tools","bell","capture","folder","downloads","clipboard","agents","watch"]
     Timer {
         interval: 110; running: true; repeat: true
         property int attempts: 0
         onTriggered: {
-            if (++attempts > 35) { check(false,"timeout at step "+step); return }
+            if (++attempts > 35) { check(false,"timeout at step "+step+" tour "+tour+" fullscreen "+fullscreen.blocked); return }
             if (step === 0) {
+                if (checkingBadge) {
+                    if (surface.width !== win.restingWidth || !compactBar.visible) return
+                    const badge = findNamed(compactBar, "agentBadge")
+                    check(badge.visible && badge.stat === "41% ctx", "live agent hint")
+                    click(badge,40,10)
+                    check(win.overlay === "lens" && win.expanded, "open Agent Lens from badge")
+                    win.liveAgent = {}
+                    win.deck()
+                    win.pinned = true
+                    step++
+                    attempts = 0
+                    return
+                }
                 if (attempts < 4 || synthetic.loading || !win.visible || surface.width !== win.restingWidth) return
                 check(telemetry.batteryTime({status:"Charging",capacity:60,energy:30,power:20},null)==="≈ 1h 30m to full","time to full")
                 check(telemetry.batteryTime({status:"Discharging",energy:10,power:20},null)==="≈ 30 min left","time remaining")
@@ -65,7 +79,12 @@
                 prefs.autoHide = false
                 prefs.hoverOpen = false
                 if (!win.expanded) click(surface,70,14)
-                win.pinned = true
+                check(win.expanded,"compact click")
+                win.collapse()
+                win.liveAgent = {status:"Working", provider:0, context:41, active:1}
+                checkingBadge = true
+                attempts = 0
+                return
             } else if (step === 1) {
                 if (!body.visible) return
                 const home=body.item

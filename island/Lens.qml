@@ -7,7 +7,7 @@ import Quickshell.Io
 Item {
     id: lens
     required property var host
-    property int provider: 0
+    readonly property int provider: host.lensProvider
     property bool details: false
     property var report: host.lensData[provider] || {}
     property var session: report.session || {}
@@ -42,6 +42,8 @@ Item {
         return l && (!l.reset || l.reset * 1000 > Date.now()) ? Math.round(l.left) + "% left" : "Unavailable";
     }
     function status() {
+        if (host.liveAgent.provider === provider)
+            return [host.liveAgent.status, session.project].filter(Boolean).join(" · ");
         if (!session.updated)
             return scan.running ? "Reading local usage…" : "No local session";
         return (session.done ? "Finished" : Date.now() - session.updated * 1000 < 120000 ? "Working" : "Idle") + " · " + session.project;
@@ -86,7 +88,7 @@ Item {
                     required property string modelData
                     readonly property bool selected: lens.provider === index
                     readonly property var today: lens.host.lensData[index]?.days?.[13]
-                    glyph: index ? "claude" : "codex"
+                    glyph: ""
                     tint: index ? "#ffa578" : "#85caff"
                     text: modelData + "  ·  " + (today == null ? "Reading local usage…" :
                         today.toLocaleString(Qt.locale(), "f", 0) + " tokens today")
@@ -95,7 +97,7 @@ Item {
                     Accessible.selected: selected
                     implicitWidth: row.implicitWidth + 20
                     implicitHeight: 32
-                    onClicked: lens.provider = index
+                    onClicked: lens.host.lensProvider = index
                     background: Rectangle {
                         radius: 11
                         color: tab.selected ? Qt.rgba(tab.tint.r, tab.tint.g, tab.tint.b, tab.hovered ? .24 : .16)
@@ -111,7 +113,7 @@ Item {
                             id: row
                             anchors.centerIn: parent
                             spacing: 6
-                            Glyph { name: tab.glyph; tint: tab.tint; size: 17 }
+                            AgentIcon { provider: tab.index; width: 17 }
                             Caption {
                                 height: 17
                                 text: tab.modelData

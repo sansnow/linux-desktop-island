@@ -92,7 +92,7 @@ Item {
         }
         AbstractButton {
             Layout.preferredHeight: 26
-            Layout.preferredWidth: 78
+            Layout.preferredWidth: deck.host.liveAgent.status ? 90 : 78
             HandCursor {}
             background: Rectangle {
                 radius: 13
@@ -101,7 +101,14 @@ Item {
             contentItem: Row {
                 spacing: 4
                 leftPadding: 5
+                AgentIcon {
+                    visible: !!deck.host.liveAgent.status
+                    provider: deck.host.liveAgent.provider ?? 0
+                    width: 18
+                    anchors.verticalCenter: parent.verticalCenter
+                }
                 Rectangle {
+                    visible: !deck.host.liveAgent.status
                     width: 18
                     height: 18
                     radius: 9
@@ -124,7 +131,7 @@ Item {
                 }
                 Caption {
                     height: parent.height
-                    text: "Agents"
+                    text: deck.host.liveAgent.status || "Agents"
                     font.pixelSize: 12
                     font.weight: Font.Medium
                 }

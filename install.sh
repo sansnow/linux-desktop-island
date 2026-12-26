@@ -26,7 +26,7 @@ if [[ "$remove" == yes ]]; then
     [[ -f "$app/.pico-install" ]] || { echo "Pico Island is not installed."; exit 0; }
     quickshell -p "$app" ipc call island quit >/dev/null 2>&1 || true
     rm -f -- "$launcher" "$entry" "$login"
-    rm -f -- "$app"/*.qml "$app"/*.py "$app"/{LICENSE,README.md,.pico-install}
+    rm -f -- "$app"/*.qml "$app"/*.py "$app"/{codex.png,LICENSE,README.md,.pico-install}
     rmdir "$app" 2>/dev/null || true
     echo "Removed Pico Island. Personal settings and scratchpad retained."
     exit 0
@@ -48,7 +48,7 @@ if [[ -f "$app/.pico-install" ]]; then
 fi
 install -d "$app" "$(dirname "$launcher")" "$(dirname "$entry")"
 touch "$app/.pico-install"
-install -m644 island/*.qml island/*.py LICENSE README.md "$app/"
+install -m644 island/*.qml island/*.py island/codex.png LICENSE README.md "$app/"
 install -m755 pico-island "$launcher"
 cat > "$entry" <<DESKTOP
 [Desktop Entry]

@@ -49,7 +49,7 @@ Item {
     readonly property string line: lines[current]?.line || ""
     readonly property string caption: line || [title, artist].filter(Boolean).join("  ·  ")
     function refresh() {
-        position = positionKnown ? Math.max(0, player.position || 0) : 0;
+        position = positionKnown ? Math.max(0, player?.position || 0) : 0;
     }
     function seek(seconds) {
         if (!seekable)

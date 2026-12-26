@@ -6,6 +6,15 @@ Item {
     required property var host
     property Item leading: null
     property Item trailing: null
+    readonly property int agentWidth: agent.width + 20 + (leading ? leading.width + 8 : 0) + (trailing ? trailing.width + 8 : 0)
+    readonly property bool agentHovered: agent.visible && agent.hovered
+    readonly property bool batteryOnly: agent.visible && host.compactItems.length === 1 && host.compactItems[0] === "battery"
+    AgentBadge {
+        id: agent
+        host: bar.host
+        anchors.verticalCenter: parent.verticalCenter
+        x: bar.width - width - 10 - (bar.batteryOnly ? (bar.leading?.width ?? 0) + 8 : bar.trailing ? bar.trailing.width + 8 : 0)
+    }
     function resourceText() {
         const m = host.metrics, s = m.sample;
         return ["CPU " + m.percent(s.cpu), "RAM " + m.percent(s.ram), m.watts(s.power), "R " + m.rate(s.read), "↓ " + m.rate(s.down)][host.resourceIndex];
@@ -58,7 +67,7 @@ Item {
         visible: bar.host.compactMusic && !bar.host.reading
         anchors.verticalCenter: parent.verticalCenter
         x: (bar.leading?.width ?? 21) + 20
-        width: Math.max(0, bar.width - x - (bar.trailing?.width ?? 0) - 20)
+        width: Math.max(0, agent.visible ? agent.x - x - 8 : bar.width - x - (bar.trailing?.width ?? 0) - 20)
         height: parent.height - 2
         clip: true
         LiveLine {
@@ -170,7 +179,7 @@ Item {
             required property int index
             required property string modelData
             anchors.verticalCenter: parent.verticalCenter
-            x: index ? parent.width - width - 10 : 10
+            x: index || bar.batteryOnly ? parent.width - width - 10 : 10
             spacing: 7
             Artwork {
                 visible: status.modelData === "music"

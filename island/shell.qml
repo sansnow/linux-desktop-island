@@ -73,7 +73,7 @@ PanelWindow {
         property string cities: ""
         property bool fahrenheit: false
         property bool lensAccess: false
-        onLensAccessChanged: if (!lensAccess) { win.lensData=[]; win.lensUpdated=0 }
+        onLensAccessChanged: if (!lensAccess) { win.lensData=[]; win.lensUpdated=0; win.liveAgent={} }
         property bool calendarAccess: false
         property bool watchNotifications: false
         property bool autoHide: true
@@ -122,6 +122,22 @@ PanelWindow {
     property var clippings: []
     readonly property alias weather: forecasts
     WeatherStore { id: forecasts; cfg: prefs }
+    property int lensProvider: 0
+    property var liveAgent: ({})
+    Process {
+        running: prefs.lensAccess
+        command: ["/usr/bin/python3", "-B", Quickshell.shellPath("live_agents.py")]
+        stdout: SplitParser {
+            onRead: line => {
+                if (!prefs.lensAccess) return
+                const next = JSON.parse(line)
+                if (!win.liveAgent.status && next.status && win.overlay !== "lens")
+                    win.lensProvider = next.provider
+                win.liveAgent = next
+            }
+        }
+        onExited: win.liveAgent = ({})
+    }
     property var lensData: []
     property double lensUpdated: 0
     function deck(view="") {
@@ -225,9 +241,11 @@ PanelWindow {
     readonly property bool reading: volumeTip.running && prefs.showReading
     readonly property var compactItems: prefs.compactOrder.split(",").filter(k=>k==="music" ? (playing || (!!musicClock.title && (musicClock.musicApp || !!playerId || player?.dbusName===recentPlayer))) : k==="timer" ? timing : k==="resources" ? prefs.resourcePin : k==="battery" && UPower.displayDevice?.isPresent)
     readonly property bool compactMusic: compactItems.slice(0,2).includes("music")
-    readonly property int restingWidth: Math.min(width-24, reading ? 316 : compactMusic ?
+    readonly property int normalWidth: compactMusic ?
         (sessionLabel ? 528 : timing || prefs.resourcePin ? 436 : 384) :
-        sessionLabel ? 340 : timing ? 264 : prefs.resourcePin ? 252 : 192)
+        sessionLabel ? 340 : timing ? 264 : prefs.resourcePin ? 252 : 192
+    readonly property int restingWidth: Math.min(width-24, reading ? 316 : !liveAgent.status ? normalWidth :
+        compactMusic ? normalWidth + 158 : compactBar.agentWidth)
     readonly property int bodyWidth: Math.min(desired[0],width-(page==="deck"?16:124))
     property var pads: [""]
     property int padIndex: 0
@@ -406,7 +424,7 @@ PanelWindow {
         MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: "#36363c" } }
         ActionMenuItem { text: "Quit Pico Island"; onTriggered: Qt.quit() }
     }
-    Timer { id: hoverTimer; interval: prefs.delay; onTriggered: if (!win.expanded && !context.visible) win.open() }
+    Timer { id: hoverTimer; interval: prefs.delay; onTriggered: if (!win.expanded && !context.visible && !compactBar.agentHovered) win.open() }
     Timer {
         id: exitTimer; interval: 180
         onTriggered: if (!win.pinned && !win.dialogOpen && !context.visible && !hovered && prefs.autoHide) win.collapse()
@@ -460,7 +478,8 @@ PanelWindow {
         }
         HoverHandler {
             id: over
-            onHoveredChanged: if (hovered && !win.expanded && prefs.hoverOpen) hoverTimer.restart(); else hoverTimer.stop()
+            readonly property bool autoOpen: hovered && prefs.hoverOpen && !compactBar.agentHovered
+            onAutoOpenChanged: if (autoOpen && !win.expanded) hoverTimer.restart(); else hoverTimer.stop()
         }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: context.popup() }
         TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: win.player?.togglePlaying() }
@@ -493,6 +512,7 @@ PanelWindow {
             }
         }
         Compact {
+            id: compactBar
             anchors.fill: parent; host:win
             visible: !win.expanded && surface.height <= prefs.barHeight+5
         }
