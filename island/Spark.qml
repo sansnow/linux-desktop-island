@@ -8,8 +8,11 @@ Canvas {
     property real ceiling: 100
     readonly property real peak: {
         if (ceiling) return ceiling
-        const values = metrics.history.map(s=> Math.max(s[metric] || 0,s[second] || 0))
-        return Math.max(1,...values)*1.12
+        const primary = metric, secondary = second
+        let maximum = 1
+        for (const s of metrics.history)
+            maximum = Math.max(maximum, s[primary] || 0, s[secondary] || 0)
+        return maximum * 1.12
     }
     onMetricChanged: requestPaint()
     onVisibleChanged: if (visible) requestPaint()
@@ -26,11 +29,12 @@ Canvas {
         ctx.moveTo(0,baseline);ctx.lineTo(width,baseline)
         for(let x=0;x<width;x+=5){ ctx.moveTo(x,5);ctx.lineTo(x+1,5) }
         ctx.stroke()
+        const scale = chart.peak, span = height-6
         function trace(key,ink) {
             const count = Math.max(1,series.length-1)
             const dx = width/count
             const x0 = width-(series.length-1)*dx
-            const y = s => baseline-Math.min(1,s[key]/chart.peak)*(height-6)
+            const y = s => baseline-Math.min(1,s[key]/scale)*span
             let segment = false
             ctx.beginPath()
             series.forEach((s,i)=>{
@@ -60,7 +64,7 @@ Canvas {
     Item {
         anchors.fill:parent
         visible:pointer.hovered && !!reading
-        readonly property var samples:chart.metrics.history
+        readonly property var samples:pointer.hovered ? chart.metrics.history : []
         readonly property int idx:Math.round(Math.min(1,Math.max(0,pointer.point.position.x/Math.max(1,width)))*(samples.length-1))
         readonly property var reading:samples[idx]
         readonly property real pos:width*(samples.length<=1 ? 1 : idx/(samples.length-1))

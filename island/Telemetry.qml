@@ -86,6 +86,17 @@ QtObject {
         }
         return []
     }
+    function appendSample(s) {
+        // Charts only need scalar readings. Keep app rankings and core lists
+        // on the current sample instead of retaining two minutes of them.
+        const next = history.slice(-119)
+        next.push({
+            time: Date.now(), cpu: s.cpu, gpu: s.gpu, ram: s.ram, battery: s.battery,
+            down: s.down, up: s.up, read: s.read, write: s.write, power: s.power
+        })
+        history = next
+        sample = s
+    }
     function request() { if (sampler.running) sampler.write((detail || "overview")+"\n") }
     onDetailChanged: request()
     property Process sampler: Process {
@@ -95,12 +106,12 @@ QtObject {
         onStarted: { data.failed = false; data.history = []; data.sample = {}; data.request() }
         stdout: SplitParser {
             onRead: line => {
-                const s = JSON.parse(line)
-                s.time = Date.now()
-                data.history = data.history.slice(-119).concat([s])
-                data.sample = s
+                if (data.active) data.appendSample(JSON.parse(line))
             }
         }
-        onExited: code => { data.failed = data.active && code !== 0 }
+        onExited: code => {
+            data.failed = data.active && code !== 0
+            if (!data.active) { data.history = []; data.sample = {} }
+        }
     }
 }
